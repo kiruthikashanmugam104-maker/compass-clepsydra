@@ -3,489 +3,274 @@
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
-  const scoreEl = document.getElementById("score");
-  const bestEl = document.getElementById("best");
-  const timeText = document.getElementById("timeText");
-  const timeFill = document.getElementById("timeFill");
-  const levelEl = document.getElementById("level");
-  const waterFill = document.getElementById("waterFill");
-  const waterValue = document.getElementById("waterValue");
-  const temperatureValue = document.getElementById("temperatureValue");
-  const temperatureFill = document.getElementById("temperatureFill");
-  const temperatureText = document.getElementById("temperatureText");
-  const azimuthEl = document.getElementById("azimuth");
-  const headingEl = document.getElementById("heading");
-  const overlay = document.getElementById("overlay");
-  const overlayEyebrow = document.getElementById("overlayEyebrow");
-  const overlayTitle = document.getElementById("overlayTitle");
-  const overlayText = document.getElementById("overlayText");
-  const startButton = document.getElementById("startButton");
-  const restartButton = document.getElementById("restartButton");
-  const needle = document.getElementById("needle");
-  const soundButton = document.getElementById("soundButton");
+  const elements = {
+    score: document.getElementById("score"),
+    best: document.getElementById("best"),
+    time: document.getElementById("timeText"),
+    timeFill: document.getElementById("timeFill"),
+    level: document.getElementById("level"),
+    waterFill: document.getElementById("waterFill"),
+    waterValue: document.getElementById("waterValue"),
+    temperature: document.getElementById("temperatureValue"),
+    temperatureFill: document.getElementById("temperatureFill"),
+    temperatureText: document.getElementById("temperatureText"),
+    azimuth: document.getElementById("azimuth"),
+    heading: document.getElementById("heading"),
+    needle: document.getElementById("needle"),
+    overlay: document.getElementById("overlay"),
+    overlayEyebrow: document.getElementById("overlayEyebrow"),
+    overlayTitle: document.getElementById("overlayTitle"),
+    overlayText: document.getElementById("overlayText"),
+    startButton: document.getElementById("startButton"),
+    restartButton: document.getElementById("restartButton"),
+    soundButton: document.getElementById("soundButton")
+  };
 
-  const W = canvas.width;
-  const H = canvas.height;
+  const WIDTH = canvas.width;
+  const HEIGHT = canvas.height;
   const keys = new Set();
-  const particles = [];
-  const sands = [];
-  const hazards = [];
-  const stars = [];
-  const trails = [];
+  const headings = ["NORTH", "NORTHEAST", "EAST", "SOUTHEAST", "SOUTH", "SOUTHWEST", "WEST", "NORTHWEST"];
+  const ship = { x: WIDTH / 2, y: HEIGHT / 2, angle: 0 };
 
   let running = false;
-  let ended = false;
   let soundEnabled = true;
   let score = 0;
-  let best = Number(localStorage.getItem("compass-clepsydra-best") || 0);
+  let best = readBest();
   let timeLeft = 60;
-  let lastFrame = 0;
-  let spawnTimer = 0;
-  let hazardTimer = 0;
   let elapsed = 0;
-  let audioContext;
+  let lastFrame = 0;
+  let audioContext = null;
 
-  const player = { x: W / 2, y: H / 2, r: 13, vx: 0, vy: 0, angle: 0 };
+  function readBest() {
+    try {
+      return Number(localStorage.getItem("compass-clepsydra-best") || 0);
+    } catch (_) {
+      return 0;
+    }
+  }
 
-  bestEl.textContent = formatScore(best);
-
-  for (let i = 0; i < 85; i += 1) {
-    stars.push({
-      x: Math.random() * W,
-      y: Math.random() * H,
-      r: Math.random() * 1.4 + .3,
-      alpha: Math.random() * .45 + .1
-    });
+  function saveBest(value) {
+    try {
+      localStorage.setItem("compass-clepsydra-best", String(value));
+    } catch (_) {
+      // The interface remains usable when storage is unavailable.
+    }
   }
 
   function formatScore(value) {
     return String(Math.floor(value)).padStart(4, "0");
   }
 
-  function updateHud() {
-    const level = Math.floor(score / 100) + 1;
-    const waterPercent = Math.max(0, timeLeft / 60 * 100);
-    const temperature = Math.round(18 + elapsed * .045 + score * .012);
-    const degrees = ((player.angle * 180 / Math.PI + 90) % 360 + 360) % 360;
-    const headings = ["NORTH", "NORTHEAST", "EAST", "SOUTHEAST", "SOUTH", "SOUTHWEST", "WEST", "NORTHWEST"];
-    const headingIndex = Math.round(degrees / 45) % 8;
-
-    scoreEl.textContent = formatScore(score);
-    bestEl.textContent = formatScore(best);
-    levelEl.textContent = String(level).padStart(2, "0");
-    timeText.textContent = timeLeft.toFixed(1);
-    timeFill.style.width = `${Math.max(0, timeLeft / 60 * 100)}%`;
-    timeFill.style.background = timeLeft < 15
-      ? "linear-gradient(90deg, #ff5b62, #ffc0a6)"
-      : "linear-gradient(90deg, #66e0c1, #f5c451)";
-    waterFill.style.height = `${waterPercent}%`;
-    waterValue.textContent = `${Math.round(waterPercent)}%`;
-    temperatureValue.textContent = `${temperature}°C`;
-    temperatureFill.style.height = `${Math.min(100, Math.max(25, (temperature - 10) * 4))}%`;
-    temperatureText.textContent = temperature >= 25 ? "WARM CURRENT" : "CALM WATER";
-    azimuthEl.textContent = `${String(Math.round(degrees)).padStart(3, "0")}°`;
-    headingEl.textContent = headings[headingIndex];
+  function headingFromDegrees(degrees) {
+    const index = Math.round(degrees / 45) % headings.length;
+    return headings[index];
   }
 
-  function beep(frequency, duration = .08, volume = .035) {
+  function updateHud() {
+    const waterPercent = Math.max(0, timeLeft / 60 * 100);
+    const temperature = Math.round(18 + elapsed * 0.02);
+    const degrees = ((ship.angle * 180 / Math.PI + 90) % 360 + 360) % 360;
+
+    elements.score.textContent = formatScore(score);
+    elements.best.textContent = formatScore(best);
+    elements.time.textContent = timeLeft.toFixed(1);
+    elements.level.textContent = String(Math.floor(score / 100) + 1).padStart(2, "0");
+    elements.timeFill.style.width = `${waterPercent}%`;
+    elements.timeFill.style.background = waterPercent < 25
+      ? "linear-gradient(90deg, #ef665f, #ffc79d)"
+      : "linear-gradient(90deg, #73d6c2, #efbd62)";
+    elements.waterFill.style.height = `${waterPercent}%`;
+    elements.waterValue.textContent = `${Math.round(waterPercent)}%`;
+    elements.temperature.textContent = `${temperature}°C`;
+    elements.temperatureFill.style.height = `${Math.min(100, Math.max(25, (temperature - 10) * 4))}%`;
+    elements.temperatureText.textContent = temperature >= 25 ? "WARM CURRENT" : "CALM WATER";
+    elements.azimuth.textContent = `${String(Math.round(degrees)).padStart(3, "0")}°`;
+    elements.heading.textContent = headingFromDegrees(degrees);
+  }
+
+  function resetVoyage() {
+    running = true;
+    score = 0;
+    timeLeft = 60;
+    elapsed = 0;
+    ship.x = WIDTH / 2;
+    ship.y = HEIGHT / 2;
+    ship.angle = 0;
+    elements.overlay.classList.add("hidden");
+    elements.startButton.textContent = "Start game";
+    updateHud();
+  }
+
+  function endVoyage() {
+    running = false;
+    timeLeft = 0;
+    if (score > best) {
+      best = score;
+      saveBest(best);
+    }
+    updateHud();
+    elements.overlayEyebrow.textContent = "Voyage complete";
+    elements.overlayTitle.textContent = "The chart is open";
+    elements.overlayText.textContent = "Your navigation distance has been recorded. Restart to chart another voyage.";
+    elements.startButton.textContent = "Begin again";
+    elements.overlay.classList.remove("hidden");
+  }
+
+  function playTone(frequency = 440) {
     if (!soundEnabled) return;
+
     try {
       audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
       const oscillator = audioContext.createOscillator();
       const gain = audioContext.createGain();
       oscillator.type = "sine";
       oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
-      gain.gain.setValueAtTime(volume, audioContext.currentTime);
-      gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + duration);
+      gain.gain.setValueAtTime(0.035, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.12);
       oscillator.connect(gain);
       gain.connect(audioContext.destination);
       oscillator.start();
-      oscillator.stop(audioContext.currentTime + duration);
+      oscillator.stop(audioContext.currentTime + 0.12);
     } catch (_) {
-      // Audio is optional; gameplay continues if a browser blocks it.
-    }
-  }
-
-  function resetGame() {
-    score = 0;
-    timeLeft = 60;
-    elapsed = 0;
-    spawnTimer = 0;
-    hazardTimer = 1;
-    sands.length = 0;
-    hazards.length = 0;
-    particles.length = 0;
-    trails.length = 0;
-    player.x = W / 2;
-    player.y = H / 2;
-    player.vx = 0;
-    player.vy = 0;
-    player.angle = 0;
-    needle.style.transform = "rotate(90deg)";
-    running = true;
-    ended = false;
-    overlay.classList.add("hidden");
-    updateHud();
-  }
-
-  function endGame() {
-    running = false;
-    ended = true;
-    if (score > best) {
-      best = score;
-      localStorage.setItem("compass-clepsydra-best", String(best));
-    }
-    updateHud();
-    overlayEyebrow.textContent = "Expedition complete";
-    overlayTitle.textContent = score >= best && score > 0 ? "New chronicle" : "Time has spoken";
-    overlayText.textContent = `You gathered ${score} points. The sands await another journey.`;
-    startButton.textContent = "Play again";
-    overlay.classList.remove("hidden");
-  }
-
-  function spawnSand() {
-    const margin = 45;
-    sands.push({
-      x: margin + Math.random() * (W - margin * 2),
-      y: margin + Math.random() * (H - margin * 2),
-      r: 11,
-      phase: Math.random() * Math.PI * 2,
-      life: 8
-    });
-  }
-
-  function spawnHazard() {
-    const edge = Math.floor(Math.random() * 4);
-    let x;
-    let y;
-    let vx;
-    let vy;
-    if (edge === 0) { x = -30; y = Math.random() * H; vx = 90 + Math.random() * 45; vy = (Math.random() - .5) * 70; }
-    if (edge === 1) { x = W + 30; y = Math.random() * H; vx = -(90 + Math.random() * 45); vy = (Math.random() - .5) * 70; }
-    if (edge === 2) { x = Math.random() * W; y = -30; vx = (Math.random() - .5) * 70; vy = 90 + Math.random() * 45; }
-    if (edge === 3) { x = Math.random() * W; y = H + 30; vx = (Math.random() - .5) * 70; vy = -(90 + Math.random() * 45); }
-    hazards.push({ x, y, r: 18, vx, vy, rotation: Math.random() * Math.PI * 2 });
-  }
-
-  function burst(x, y, color, count = 14) {
-    for (let i = 0; i < count; i += 1) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 35 + Math.random() * 120;
-      particles.push({
-        x,
-        y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        life: .5 + Math.random() * .5,
-        maxLife: 1,
-        color,
-        r: 1 + Math.random() * 3
-      });
-    }
-  }
-
-  function addTrail() {
-    if (Math.hypot(player.vx, player.vy) > 20) {
-      trails.push({ x: player.x, y: player.y, life: .35 });
+      // Sound is optional.
     }
   }
 
   function update(dt) {
     elapsed += dt;
-    timeLeft -= dt;
-    if (timeLeft <= 0) {
-      timeLeft = 0;
-      updateHud();
-      endGame();
-      return;
+    timeLeft = Math.max(0, timeLeft - dt);
+
+    let moveX = 0;
+    let moveY = 0;
+    if (keys.has("ArrowLeft") || keys.has("a")) moveX -= 1;
+    if (keys.has("ArrowRight") || keys.has("d")) moveX += 1;
+    if (keys.has("ArrowUp") || keys.has("w")) moveY -= 1;
+    if (keys.has("ArrowDown") || keys.has("s")) moveY += 1;
+
+    const directionLength = Math.hypot(moveX, moveY);
+    if (directionLength) {
+      moveX /= directionLength;
+      moveY /= directionLength;
+      ship.x = Math.max(35, Math.min(WIDTH - 35, ship.x + moveX * 150 * dt));
+      ship.y = Math.max(35, Math.min(HEIGHT - 35, ship.y + moveY * 150 * dt));
+      ship.angle = Math.atan2(moveY, moveX);
+      score += dt * 8;
     }
 
-    let dx = 0;
-    let dy = 0;
-    if (keys.has("ArrowLeft") || keys.has("a")) dx -= 1;
-    if (keys.has("ArrowRight") || keys.has("d")) dx += 1;
-    if (keys.has("ArrowUp") || keys.has("w")) dy -= 1;
-    if (keys.has("ArrowDown") || keys.has("s")) dy += 1;
-
-    const length = Math.hypot(dx, dy);
-    if (length) {
-      dx /= length;
-      dy /= length;
-    }
-
-    const acceleration = 1050;
-    const friction = Math.pow(.0015, dt);
-    player.vx = (player.vx + dx * acceleration * dt) * friction;
-    player.vy = (player.vy + dy * acceleration * dt) * friction;
-    const maxSpeed = 290;
-    const speed = Math.hypot(player.vx, player.vy);
-    if (speed > maxSpeed) {
-      player.vx = player.vx / speed * maxSpeed;
-      player.vy = player.vy / speed * maxSpeed;
-    }
-
-    player.x = Math.max(player.r + 8, Math.min(W - player.r - 8, player.x + player.vx * dt));
-    player.y = Math.max(player.r + 8, Math.min(H - player.r - 8, player.y + player.vy * dt));
-    if (speed > 4) player.angle = Math.atan2(player.vy, player.vx);
-    needle.style.transform = `rotate(${player.angle + Math.PI / 2}rad)`;
-
-    addTrail();
-    trails.forEach(trail => { trail.life -= dt; });
-    for (let i = trails.length - 1; i >= 0; i -= 1) {
-      if (trails[i].life <= 0) trails.splice(i, 1);
-    }
-
-    spawnTimer -= dt;
-    if (spawnTimer <= 0) {
-      spawnSand();
-      spawnTimer = Math.max(.55, 1.35 - elapsed * .008);
-    }
-
-    hazardTimer -= dt;
-    if (hazardTimer <= 0) {
-      spawnHazard();
-      hazardTimer = Math.max(.65, 2.1 - elapsed * .018);
-    }
-
-    for (let i = sands.length - 1; i >= 0; i -= 1) {
-      const sand = sands[i];
-      sand.life -= dt;
-      sand.phase += dt * 3;
-      if (Math.hypot(player.x - sand.x, player.y - sand.y) < player.r + sand.r) {
-        score += 10;
-        timeLeft = Math.min(60, timeLeft + 1.5);
-        burst(sand.x, sand.y, "#f5c451");
-        sands.splice(i, 1);
-        beep(660, .12);
-        updateHud();
-      } else if (sand.life <= 0) {
-        sands.splice(i, 1);
-      }
-    }
-
-    for (let i = hazards.length - 1; i >= 0; i -= 1) {
-      const hazard = hazards[i];
-      hazard.x += hazard.vx * dt;
-      hazard.y += hazard.vy * dt;
-      hazard.rotation += dt * 2.4;
-      if (hazard.x < -80 || hazard.x > W + 80 || hazard.y < -80 || hazard.y > H + 80) {
-        hazards.splice(i, 1);
-        continue;
-      }
-      if (Math.hypot(player.x - hazard.x, player.y - hazard.y) < player.r + hazard.r - 4) {
-        timeLeft -= 8;
-        score = Math.max(0, score - 5);
-        burst(hazard.x, hazard.y, "#ff5b62", 22);
-        hazards.splice(i, 1);
-        beep(110, .22, .06);
-        updateHud();
-        if (timeLeft <= 0) {
-          timeLeft = 0;
-          endGame();
-          return;
-        }
-      }
-    }
-
-    for (let i = particles.length - 1; i >= 0; i -= 1) {
-      const p = particles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vx *= Math.pow(.08, dt);
-      p.vy *= Math.pow(.08, dt);
-      p.life -= dt;
-      if (p.life <= 0) particles.splice(i, 1);
-    }
-
+    elements.needle.style.transform = `rotate(${ship.angle + Math.PI / 2}rad)`;
     updateHud();
+
+    if (timeLeft <= 0) endVoyage();
   }
 
-  function drawBackground() {
-    const gradient = ctx.createRadialGradient(W / 2, H / 2, 30, W / 2, H / 2, W * .65);
+  function drawOcean(time) {
+    const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     gradient.addColorStop(0, "#16465a");
-    gradient.addColorStop(.55, "#0c3348");
+    gradient.addColorStop(0.55, "#0c3348");
     gradient.addColorStop(1, "#061721");
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     ctx.save();
-    ctx.strokeStyle = "rgba(216, 196, 154, .13)";
+    ctx.strokeStyle = "rgba(216, 196, 154, 0.13)";
     ctx.lineWidth = 1;
-    const grid = 48;
-    const offset = (elapsed * 7) % grid;
-    for (let x = -grid + offset; x < W + grid; x += grid) {
+    for (let x = 0; x <= WIDTH; x += 48) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x, H);
+      ctx.lineTo(x, HEIGHT);
       ctx.stroke();
     }
-    for (let y = -grid + offset; y < H + grid; y += grid) {
+    for (let y = 0; y <= HEIGHT; y += 48) {
       ctx.beginPath();
       ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
+      ctx.lineTo(WIDTH, y);
       ctx.stroke();
     }
     ctx.restore();
 
     ctx.save();
-    ctx.strokeStyle = "rgba(216, 196, 154, .16)";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([7, 8]);
+    ctx.lineWidth = 2;
+    for (let line = 0; line < 4; line += 1) {
+      ctx.beginPath();
+      ctx.strokeStyle = `rgba(115, 214, 194, ${0.08 + line * 0.025})`;
+      for (let x = -20; x <= WIDTH + 20; x += 8) {
+        const y = HEIGHT * (0.22 + line * 0.18)
+          + Math.sin(x * 0.018 + time * 0.0007 + line) * (12 + line * 3);
+        if (x === -20) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(216, 196, 154, 0.24)";
+    ctx.setLineDash([8, 10]);
     ctx.beginPath();
-    ctx.moveTo(W * .08, H * .18);
-    ctx.bezierCurveTo(W * .28, H * .02, W * .35, H * .42, W * .57, H * .28);
-    ctx.bezierCurveTo(W * .73, H * .18, W * .84, H * .48, W * .94, H * .32);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(W * .12, H * .82);
-    ctx.bezierCurveTo(W * .32, H * .61, W * .42, H * .92, W * .66, H * .72);
-    ctx.bezierCurveTo(W * .78, H * .62, W * .87, H * .84, W * .96, H * .68);
+    ctx.moveTo(WIDTH * 0.08, HEIGHT * 0.18);
+    ctx.bezierCurveTo(WIDTH * 0.28, HEIGHT * 0.02, WIDTH * 0.35, HEIGHT * 0.42, WIDTH * 0.57, HEIGHT * 0.28);
+    ctx.bezierCurveTo(WIDTH * 0.73, HEIGHT * 0.18, WIDTH * 0.84, HEIGHT * 0.48, WIDTH * 0.94, HEIGHT * 0.32);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
 
     ctx.save();
-    ctx.fillStyle = "rgba(216, 196, 154, .28)";
-    ctx.font = "600 9px DM Sans";
+    ctx.fillStyle = "rgba(216, 196, 154, 0.42)";
+    ctx.font = "600 10px DM Sans";
     ctx.fillText("N 45°", 18, 24);
-    ctx.fillText("S 45°", 18, H - 18);
-    ctx.fillText("E 12°", W - 58, H - 18);
+    ctx.fillText("S 45°", 18, HEIGHT - 18);
+    ctx.fillText("E 12°", WIDTH - 58, HEIGHT - 18);
     ctx.restore();
-
-    for (const star of stars) {
-      ctx.globalAlpha = star.alpha + Math.sin(elapsed * .7 + star.x) * .08;
-      ctx.fillStyle = "#eef5f8";
-      ctx.beginPath();
-      ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
   }
 
-  function drawSand(sand) {
-    const pulse = 1 + Math.sin(sand.phase) * .12;
+  function drawShip() {
     ctx.save();
-    ctx.translate(sand.x, sand.y);
-    ctx.scale(pulse, pulse);
-    ctx.shadowColor = "#f5c451";
+    ctx.translate(ship.x, ship.y);
+    ctx.rotate(ship.angle);
+    ctx.shadowColor = "#73d6c2";
     ctx.shadowBlur = 18;
-    ctx.fillStyle = "#f5c451";
+    ctx.fillStyle = "#73d6c2";
     ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(9, -5);
-    ctx.lineTo(9, 5);
-    ctx.lineTo(0, 12);
-    ctx.lineTo(-9, 5);
-    ctx.lineTo(-9, -5);
+    ctx.moveTo(24, 0);
+    ctx.lineTo(-13, -11);
+    ctx.lineTo(-7, 0);
+    ctx.lineTo(-13, 11);
     ctx.closePath();
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = "#fff1ba";
-    ctx.beginPath();
-    ctx.moveTo(0, -7);
-    ctx.lineTo(5, 0);
-    ctx.lineTo(0, 7);
-    ctx.lineTo(-5, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawHazard(hazard) {
-    ctx.save();
-    ctx.translate(hazard.x, hazard.y);
-    ctx.rotate(hazard.rotation);
-    ctx.strokeStyle = "#ff5b62";
-    ctx.fillStyle = "rgba(255, 91, 98, .14)";
-    ctx.lineWidth = 3;
-    ctx.shadowColor = "#ff5b62";
-    ctx.shadowBlur = 14;
-    ctx.beginPath();
-    for (let i = 0; i < 8; i += 1) {
-      const angle = i / 8 * Math.PI * 2;
-      const radius = i % 2 ? 12 : 22;
-      const x = Math.cos(angle) * radius;
-      const y = Math.sin(angle) * radius;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawPlayer() {
-    for (const trail of trails) {
-      ctx.globalAlpha = Math.max(0, trail.life / .35) * .25;
-      ctx.fillStyle = "#66e0c1";
-      ctx.beginPath();
-      ctx.arc(trail.x, trail.y, player.r * .7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-
-    ctx.save();
-    ctx.translate(player.x, player.y);
-    ctx.rotate(player.angle);
-    ctx.shadowColor = "#66e0c1";
-    ctx.shadowBlur = 22;
-    ctx.fillStyle = "#66e0c1";
-    ctx.beginPath();
-    ctx.moveTo(18, 0);
-    ctx.lineTo(-10, -12);
-    ctx.lineTo(-6, 0);
-    ctx.lineTo(-10, 12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#07111f";
+    ctx.fillStyle = "#061721";
     ctx.beginPath();
     ctx.arc(2, 0, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  function drawParticles() {
-    for (const p of particles) {
-      ctx.globalAlpha = Math.max(0, p.life);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
+  function draw(time) {
+    drawOcean(time);
+    drawShip();
   }
 
-  function draw() {
-    drawBackground();
-    sands.forEach(drawSand);
-    hazards.forEach(drawHazard);
-    drawPlayer();
-    drawParticles();
-  }
-
-  function frame(timestamp) {
-    const dt = Math.min(.033, (timestamp - lastFrame) / 1000 || 0);
-    lastFrame = timestamp;
+  function frame(time) {
+    const dt = Math.min(0.033, (time - lastFrame) / 1000 || 0);
+    lastFrame = time;
     if (running) update(dt);
-    draw();
+    draw(time);
     requestAnimationFrame(frame);
   }
 
+  function keyName(event) {
+    return event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  }
+
   window.addEventListener("keydown", event => {
-    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const key = keyName(event);
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d"].includes(key)) {
       event.preventDefault();
       keys.add(key);
     }
   });
 
-  window.addEventListener("keyup", event => {
-    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    keys.delete(key);
-  });
-
+  window.addEventListener("keyup", event => keys.delete(keyName(event)));
   window.addEventListener("blur", () => keys.clear());
 
   document.querySelectorAll("[data-key]").forEach(button => {
@@ -496,7 +281,7 @@
       button.classList.add("active");
     };
     const release = event => {
-      event.prevent.preventDefault();
+      event.preventDefault();
       keys.delete(key);
       button.classList.remove("active");
     };
@@ -506,24 +291,24 @@
     button.addEventListener("pointercancel", release);
   });
 
-  startButton.addEventListener("click", () => {
-    resetGame();
-    beep(440, .1);
+  elements.startButton.addEventListener("click", () => {
+    resetVoyage();
+    playTone(440);
   });
 
-  restartButton.addEventListener("click", () => {
-    resetGame();
-    beep(440, .1);
+  elements.restartButton.addEventListener("click", () => {
+    resetVoyage();
+    playTone(520);
   });
 
-  soundButton.addEventListener("click", () => {
+  elements.soundButton.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
-    soundButton.style.opacity = soundEnabled ? "1" : ".45";
-    soundButton.setAttribute("aria-label", soundEnabled ? "Mute sound" : "Enable sound");
-    if (soundEnabled) beep(520, .08);
+    elements.soundButton.style.opacity = soundEnabled ? "1" : "0.45";
+    elements.soundButton.setAttribute("aria-label", soundEnabled ? "Mute sound" : "Enable sound");
+    if (soundEnabled) playTone(520);
   });
 
+  elements.best.textContent = formatScore(best);
   updateHud();
-  draw();
   requestAnimationFrame(frame);
 })();
