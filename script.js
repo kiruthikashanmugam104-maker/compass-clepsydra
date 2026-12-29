@@ -27,6 +27,7 @@
     levelHint: document.getElementById("levelHint"),
     objectiveProgress: document.getElementById("objectiveProgress"),
     start: document.getElementById("startButton"),
+    pause: document.getElementById("pauseButton"),
     restart: document.getElementById("restartButton"),
     sound: document.getElementById("soundButton")
   };
@@ -74,6 +75,7 @@
     gateMatched: false,
     gatePause: 0,
     transitionTimer: 0,
+    resumeMode: "running",
     sound: true,
     lastFrame: 0,
     audio: null
@@ -205,7 +207,10 @@
     state.gateMatched = false;
     state.gatePause = 0;
     state.transitionTimer = 0;
+    state.resumeMode = "running";
     keys.clear();
+    ui.pause.textContent = "Pause";
+    ui.pause.setAttribute("aria-label", "Pause game");
     gate.open = false;
     gate.opening = 0;
     needleControl.angle = 180 * Math.PI / 180;
@@ -255,6 +260,7 @@
     state.gateMatched = false;
     state.transitionTimer = 2.5;
     state.mode = "transition";
+    state.resumeMode = "running";
     gate.open = false;
     gate.opening = 0;
     needleControl.angle = (LEVEL_TWO_AZIMUTH * Math.PI / 180);
@@ -283,6 +289,7 @@
 
   function victory() {
     state.mode = "finished";
+    state.resumeMode = "finished";
     state.time = Math.max(0, state.time);
     if (state.score > state.best) {
       state.best = state.score;
@@ -298,6 +305,7 @@
 
   function gameOver() {
     state.mode = "finished";
+    state.resumeMode = "finished";
     state.time = Math.max(0, state.time);
     if (state.score > state.best) {
       state.best = state.score;
@@ -313,10 +321,44 @@
 
   function resumeLevelTwo() {
     state.mode = "running";
+    state.resumeMode = "running";
     state.transitionTimer = 0;
     ui.overlay.classList.add("hidden");
     ui.levelHint.hidden = false;
     updateHud();
+  }
+
+  function pauseGame() {
+    if (state.mode === "running") {
+      state.resumeMode = "running";
+      state.mode = "paused";
+      keys.clear();
+      needleControl.dragging = false;
+      ui.pause.textContent = "Resume";
+      ui.pause.setAttribute("aria-label", "Resume game");
+      ui.overlayEyebrow.textContent = "Voyage paused";
+      ui.overlayTitle.textContent = "Paused";
+      ui.overlayText.textContent = "Your voyage is paused. Resume when you are ready to continue.";
+      ui.start.textContent = "Resume game";
+      ui.overlay.classList.remove("hidden");
+      ui.levelHint.hidden = true;
+    }
+  }
+
+  function resumeGame() {
+    if (state.mode === "paused") {
+      state.mode = state.resumeMode;
+      ui.pause.textContent = "Pause";
+      ui.pause.setAttribute("aria-label", "Pause game");
+      ui.overlay.classList.add("hidden");
+      ui.levelHint.hidden = false;
+      updateHud();
+    }
+  }
+
+  function togglePause() {
+    if (state.mode === "paused") resumeGame();
+    else pauseGame();
   }
 
   function spawnChronometer() {
@@ -818,6 +860,11 @@
 
   window.addEventListener("keydown", event => {
     const key = keyName(event);
+    if (key === "Escape") {
+      event.preventDefault();
+      togglePause();
+      return;
+    }
     if (key === "q" || key === "e") {
       if (state.mode === "running" && state.level === 2) {
         state.activeVessel = key === "q" ? 0 : 1;
@@ -888,7 +935,9 @@
   });
 
   ui.start.addEventListener("click", () => {
-    if (state.mode === "transition") {
+    if (state.mode === "paused") {
+      resumeGame();
+    } else if (state.mode === "transition") {
       resumeLevelTwo();
       playTone(520);
     } else {
@@ -900,6 +949,7 @@
     resetGame();
     playTone(520);
   });
+  ui.pause.addEventListener("click", togglePause);
   ui.sound.addEventListener("click", () => {
     state.sound = !state.sound;
     ui.sound.style.opacity = state.sound ? "1" : "0.45";
