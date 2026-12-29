@@ -804,17 +804,12 @@
     const key = button.dataset.key;
     const press = event => {
       event.preventDefault();
-      if (state.mode === "running") {
-        if (key === "ArrowLeft") needleControl.angle -= Math.PI / 36;
-        if (key === "ArrowRight") needleControl.angle += Math.PI / 36;
-        if (key === "ArrowUp") needleControl.angle -= Math.PI / 12;
-        if (key === "ArrowDown") needleControl.angle += Math.PI / 12;
-        updateHud();
-      }
+      if (state.mode === "running") keys.add(key);
       button.classList.add("active");
     };
     const release = event => {
       event.preventDefault();
+      keys.delete(key);
       button.classList.remove("active");
     };
     button.addEventListener("pointerdown", press);
