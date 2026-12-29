@@ -107,7 +107,9 @@
   }
 
   function updateHud() {
-    const water = Math.max(0, Math.min(100, state.water));
+    const water = state.level === 2
+      ? Math.max(0, Math.min(100, state.laneWater[state.activeVessel]))
+      : Math.max(0, Math.min(100, state.water));
     const temperature = Math.round(state.temperature);
     const degrees = ((needleControl.angle * 180 / Math.PI) % 360 + 360) % 360;
     const azimuthMatch = angularDistance(degrees, effectiveTargetAzimuth()) <= (state.level === 1 ? 10 : 6);
@@ -128,7 +130,7 @@
     ui.waterFill.style.height = `${water}%`;
     ui.waterValue.textContent = `${Math.round(water)}%`;
     ui.temperature.textContent = `${temperature}°C`;
-    ui.temperatureFill.style.height = `${Math.min(100, Math.max(25, (temperature - 10) * 4))}%`;
+    ui.temperatureFill.style.height = `${Math.min(100, Math.max(0, (temperature - 7) / 22 * 100))}%`;
     ui.temperatureText.textContent = state.temperatureDirection > 0 ? "EXPANDING" : "CONTRACTING";
     ui.azimuth.textContent = `${String(Math.round(degrees)).padStart(3, "0")}°`;
     ui.heading.textContent = headingName(degrees);
@@ -199,6 +201,7 @@
     state.gateMatched = false;
     state.gatePause = 0;
     state.transitionTimer = 0;
+    keys.clear();
     gate.open = false;
     gate.opening = 0;
     needleControl.angle = 180 * Math.PI / 180;
@@ -269,17 +272,36 @@
   }
 
   function finishGame() {
+    gameOver();
+  }
+
+  function victory() {
     state.mode = "finished";
-    state.time = 0;
+    state.time = Math.max(0, state.time);
     if (state.score > state.best) {
       state.best = state.score;
       saveBest(state.best);
     }
     updateHud();
     ui.overlayEyebrow.textContent = "Voyage complete";
-    ui.overlayTitle.textContent = "The chart is recorded";
-    ui.overlayText.textContent = `You scored ${formatScore(state.score)} points and reached level ${state.level}.`;
+    ui.overlayTitle.textContent = "Victory!";
+    ui.overlayText.textContent = `Both levels cleared. Final score ${formatScore(state.score)}.`;
     ui.start.textContent = "Chart another voyage";
+    ui.overlay.classList.remove("hidden");
+  }
+
+  function gameOver() {
+    state.mode = "finished";
+    state.time = Math.max(0, state.time);
+    if (state.score > state.best) {
+      state.best = state.score;
+      saveBest(state.best);
+    }
+    updateHud();
+    ui.overlayEyebrow.textContent = "Voyage failed";
+    ui.overlayTitle.textContent = "Game over";
+    ui.overlayText.textContent = `The timer expired on level ${state.level}. Final score ${formatScore(state.score)}.`;
+    ui.start.textContent = "Try again";
     ui.overlay.classList.remove("hidden");
   }
 
@@ -425,13 +447,17 @@
       }
 
       const distance = Math.hypot(ship.x - tide.x, ship.y - tide.y);
-      const secondDistance = Math.hypot(secondShip.x - tide.x, secondShip.y - tide.y);
-      const collided = distance < ship.radius + tide.radius - 3 || secondDistance < secondShip.radius + tide.radius - 3;
+      const secondDistance = state.level === 2
+        ? Math.hypot(secondShip.x - tide.x, secondShip.y - tide.y)
+        : Infinity;
+      const collided = distance < ship.radius + tide.radius - 3
+        || secondDistance < secondShip.radius + tide.radius - 3;
       if (collided) {
         if (state.invulnerable <= 0) {
           state.time = Math.max(0, state.time - (state.level === 1 ? 7 : 5));
           if (state.level === 2) {
-            state.laneWater[distance < secondDistance ? 0 : 1] = Math.max(0, state.laneWater[distance < secondDistance ? 0 : 1] - 8);
+            const lane = distance < secondDistance ? 0 : 1;
+            state.laneWater[lane] = Math.max(0, state.laneWater[lane] - 8);
             state.declinationShift = (state.declinationShift + 18) % 360;
           } else {
             state.water = Math.max(0, state.water - 8);
@@ -506,7 +532,7 @@
       if (gate.opening <= 0) {
         gate.open = false;
         state.gateMatched = false;
-        if (state.level === 2) finishGame();
+        if (state.level === 2) victory();
       }
     }
   }
