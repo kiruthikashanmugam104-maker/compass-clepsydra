@@ -29,7 +29,9 @@
     start: document.getElementById("startButton"),
     pause: document.getElementById("pauseButton"),
     restart: document.getElementById("restartButton"),
-    sound: document.getElementById("soundButton")
+    sound: document.getElementById("soundButton"),
+    northLane: document.getElementById("northLaneButton"),
+    southLane: document.getElementById("southLaneButton")
   };
 
   const WIDTH = canvas.width;
@@ -145,6 +147,8 @@
       : `${LEVEL_TWO_WATER_TARGETS[0]}% / ${LEVEL_TWO_WATER_TARGETS[1]}%`;
     ui.gateStatus.textContent = gateReady ? "READY" : gate.open ? "OPEN" : "LOCKED";
     ui.gateStatus.classList.toggle("open", gateReady || gate.open);
+    ui.northLane.classList.toggle("active", state.level === 2 && state.activeVessel === 0);
+    ui.southLane.classList.toggle("active", state.level === 2 && state.activeVessel === 1);
     if (ui.levelHint) {
       ui.levelHint.hidden = state.mode !== "running";
       ui.objectiveProgress.textContent = state.level === 1
@@ -211,6 +215,8 @@
     keys.clear();
     ui.pause.textContent = "Pause";
     ui.pause.setAttribute("aria-label", "Pause game");
+    ui.northLane.classList.toggle("active", state.level === 2 && state.activeVessel === 0);
+    ui.southLane.classList.toggle("active", state.level === 2 && state.activeVessel === 1);
     gate.open = false;
     gate.opening = 0;
     needleControl.angle = 180 * Math.PI / 180;
@@ -281,6 +287,8 @@
     updateHud();
     ui.levelHint.querySelector("strong").textContent = "Dual-target challenge";
     ui.levelHint.querySelectorAll("span")[0].textContent = "Switch vessels with Q/E. Match both water targets and the shifting azimuth.";
+    ui.northLane.classList.add("active");
+    ui.southLane.classList.remove("active");
   }
 
   function finishGame() {
@@ -325,6 +333,14 @@
     state.transitionTimer = 0;
     ui.overlay.classList.add("hidden");
     ui.levelHint.hidden = false;
+    updateHud();
+  }
+
+  function selectVessel(lane) {
+    if (state.mode !== "running" || state.level !== 2) return;
+    state.activeVessel = lane;
+    ui.northLane.classList.toggle("active", lane === 0);
+    ui.southLane.classList.toggle("active", lane === 1);
     updateHud();
   }
 
@@ -950,6 +966,8 @@
     playTone(520);
   });
   ui.pause.addEventListener("click", togglePause);
+  ui.northLane.addEventListener("click", () => selectVessel(0));
+  ui.southLane.addEventListener("click", () => selectVessel(1));
   ui.sound.addEventListener("click", () => {
     state.sound = !state.sound;
     ui.sound.style.opacity = state.sound ? "1" : "0.45";
