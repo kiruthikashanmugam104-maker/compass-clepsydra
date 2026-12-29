@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07111f">
+  <title>Compass Clepsydra</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">C</span>
+        <div>
+          <p class="eyebrow">Arcade Expedition</p>
+          <h1>Compass Clepsydra</h1>
+        </div>
+      </div>
+      <button id="soundButton" class="icon-button" type="button" aria-label="Toggle sound" title="Toggle sound">
+        <span aria-hidden="true">♪</span>
+      </button>
+    </header>
+
+    <section class="hud" aria-label="Game status">
+      <div class="stat">
+        <span class="stat-label">Score</span>
+        <strong id="score">0000</strong>
+      </div>
+      <div class="stat stat-center">
+        <span class="stat-label">Time</span>
+        <div class="time-track"><span id="timeFill"></span></div>
+        <strong id="timeText">60.0</strong>
+      </div>
+      <div class="stat stat-right">
+        <span class="stat-label">Best</span>
+        <strong id="best">0000</strong>
+      </div>
+    </section>
+
+    <section class="arena" aria-label="Compass Clepsydra game">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <p id="overlayEyebrow" class="eyebrow">The sands are shifting</p>
+          <h2 id="overlayTitle">Find the flow</h2>
+          <p id="overlayText">Collect golden sand before the hourglass empties. Avoid the red currents.</p>
+          <button id="startButton" type="button">Begin expedition</button>
+          <p class="controls-hint">Move with WASD or arrow keys · Touch controls also available</p>
+        </div>
+      </div>
+      <div class="compass" aria-hidden="true">
+        <span>N</span>
+        <i id="needle"></i>
+      </div>
+    </section>
+
+    <div class="touch-controls" aria-label="Touch movement controls">
+      <button data-key="ArrowUp" aria-label="Move up">↑</button>
+      <div>
+        <button data-key="ArrowLeft" aria-label="Move left">←</button>
+        <button data-key="ArrowDown" aria-label="Move down">↓</button>
+        <button data-key="ArrowRight" aria-label="Move right">→</button>
+      </div>
+    </div>
+
+    <footer>
+      <p><span class="key">WASD</span> or <span class="key">ARROWS</span> to steer</p>
+      <p class="legend"><span class="dot gold"></span> Sand <span class="dot red"></span> Hazard</p>
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
