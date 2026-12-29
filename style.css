@@ -557,6 +557,50 @@ footer {
   cursor: crosshair;
 }
 
+.level-hint {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  left: 50%;
+  width: min(420px, calc(100% - 28px));
+  padding: 10px 14px;
+  border: 1px solid rgba(115, 214, 194, .55);
+  border-radius: 8px;
+  color: var(--white);
+  background: rgba(6, 23, 33, .84);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .22);
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.level-hint[hidden] {
+  display: none;
+}
+
+.level-hint strong,
+.level-hint span {
+  display: block;
+}
+
+.level-hint strong {
+  color: var(--gold);
+  font: 700 11px "Unbounded", sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.level-hint span {
+  margin-top: 3px;
+  color: #bacaca;
+  font-size: 11px;
+}
+
+#objectiveProgress {
+  color: var(--mint);
+  font-weight: 600;
+}
+
 .target-readout {
   margin-top: 12px;
   text-align: center;

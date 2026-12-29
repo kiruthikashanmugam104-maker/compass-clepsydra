@@ -24,6 +24,8 @@
     overlayEyebrow: document.getElementById("overlayEyebrow"),
     overlayTitle: document.getElementById("overlayTitle"),
     overlayText: document.getElementById("overlayText"),
+    levelHint: document.getElementById("levelHint"),
+    objectiveProgress: document.getElementById("objectiveProgress"),
     start: document.getElementById("startButton"),
     restart: document.getElementById("restartButton"),
     sound: document.getElementById("soundButton")
@@ -31,7 +33,9 @@
 
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
-  const MAX_TIME = 60;
+  const MAX_TIME = 90;
+  const LEVEL_ONE_AZIMUTH = 225;
+  const LEVEL_ONE_WATER = 65;
   const headings = ["NORTH", "NORTHEAST", "EAST", "SOUTHEAST", "SOUTH", "SOUTHWEST", "WEST", "NORTHWEST"];
   const keys = new Set();
   const chronometers = [];
@@ -122,6 +126,12 @@
     ui.targetWater.textContent = `${Math.round(state.targetWater)}%`;
     ui.gateStatus.textContent = gateReady ? "READY" : gate.open ? "OPEN" : "LOCKED";
     ui.gateStatus.classList.toggle("open", gateReady || gate.open);
+    if (ui.levelHint) {
+      ui.levelHint.hidden = state.level !== 1 || state.mode !== "running";
+      ui.objectiveProgress.textContent = state.level === 1
+        ? `Azimuth ${azimuthMatch ? "matched" : "not matched"} · Water ${waterMatch ? "matched" : "not matched"}`
+        : "";
+    }
   }
 
   function angularDistance(first, second) {
@@ -161,13 +171,13 @@
     state.temperature = 18;
     state.temperatureDirection = 1;
     state.dripTimer = 0;
-    state.targetAzimuth = 225;
-    state.targetWater = 65;
+    state.targetAzimuth = LEVEL_ONE_AZIMUTH;
+    state.targetWater = LEVEL_ONE_WATER;
     state.gateMatched = false;
     state.gatePause = 0;
     gate.open = false;
     gate.opening = 0;
-    needleControl.angle = 0;
+    needleControl.angle = 180 * Math.PI / 180;
     needleControl.dragging = false;
     ship.x = WIDTH / 2;
     ship.y = HEIGHT / 2;
@@ -180,6 +190,10 @@
     wake.length = 0;
     ui.overlay.classList.add("hidden");
     ui.start.textContent = "Start game";
+    ui.overlayEyebrow.textContent = "Sea chart 01 · The Meridian";
+    ui.overlayTitle.textContent = "Beginner cartographer voyage";
+    ui.overlayText.textContent = "Steer the single vessel with WASD or the arrow keys. Turn the needle with the left/right arrow keys or drag on the sea chart. Match 225° azimuth and 65% water to open the gate.";
+    ui.levelHint.hidden = false;
     updateHud();
   }
 
@@ -211,6 +225,7 @@
   }
 
   function spawnTide() {
+    if (state.level === 1) return;
     const side = Math.floor(Math.random() * 4);
     let x = 0;
     let y = 0;
@@ -345,13 +360,14 @@
     state.temperature = 18 + temperaturePhase * 8;
 
     if (state.dripTimer <= 0) {
-      state.dripTimer = 0.42;
-      state.water = Math.max(8, Math.min(92, state.water + state.temperatureDirection * 2.2));
+      state.dripTimer = state.level === 1 ? 1.2 : 0.42;
+      const change = state.level === 1 ? 0.6 : state.temperatureDirection * 2.2;
+      state.water = Math.max(8, Math.min(92, state.water + change));
     }
 
     const degrees = ((needleControl.angle * 180 / Math.PI) % 360 + 360) % 360;
-    const azimuthMatch = angularDistance(degrees, state.targetAzimuth) <= 7;
-    const waterMatch = Math.abs(state.water - state.targetWater) <= 4;
+    const azimuthMatch = angularDistance(degrees, state.targetAzimuth) <= (state.level === 1 ? 10 : 7);
+    const waterMatch = Math.abs(state.water - state.targetWater) <= (state.level === 1 ? 6 : 4);
 
     if (!gate.open && !state.gateMatched && azimuthMatch && waterMatch) {
       state.gateMatched = true;
@@ -392,7 +408,7 @@
       spawnChronometer();
       state.spawnChronometer = Math.max(0.65, 1.35 - state.level * 0.08);
     }
-    if (state.spawnTide <= 0) {
+    if (state.spawnTide <= 0 && state.level !== 1) {
       spawnTide();
       state.spawnTide = Math.max(0.7, 2.2 - state.level * 0.12);
     }
@@ -427,10 +443,13 @@
     ctx.restore();
 
     ctx.save();
-    ctx.lineWidth = 2;
-    for (let line = 0; line < 4; line += 1) {
+    ctx.lineWidth = state.level === 1 ? 1 : 2;
+    const waveCount = state.level === 1 ? 3 : 4;
+    for (let line = 0; line < waveCount; line += 1) {
       ctx.beginPath();
-      ctx.strokeStyle = `rgba(115, 214, 194, ${0.08 + line * 0.025})`;
+      ctx.strokeStyle = state.level === 1
+        ? `rgba(115, 214, 194, ${0.045 + line * 0.015})`
+        : `rgba(115, 214, 194, ${0.08 + line * 0.025})`;
       for (let x = -20; x <= WIDTH + 20; x += 8) {
         const y = HEIGHT * (0.22 + line * 0.18)
           + Math.sin(x * 0.018 + time * 0.0007 + line) * (12 + line * 3);
@@ -451,6 +470,22 @@
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
+
+    if (state.level === 1) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(239, 189, 98, 0.22)";
+      ctx.fillStyle = "rgba(216, 196, 154, 0.48)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 7]);
+      ctx.beginPath();
+      ctx.arc(WIDTH / 2, HEIGHT / 2, 180, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = "10px DM Sans, sans-serif";
+      ctx.fillText("CARTOGRAPHER'S TRAINING SEA", 24, HEIGHT - 24);
+      ctx.fillText("CALM CURRENT", WIDTH - 126, 24);
+      ctx.restore();
+    }
   }
 
   function drawChronometer(item) {
