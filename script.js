@@ -36,6 +36,8 @@
   const MAX_TIME = 90;
   const LEVEL_ONE_AZIMUTH = 225;
   const LEVEL_ONE_WATER = 65;
+  const LEVEL_TWO_AZIMUTH = 315;
+  const LEVEL_TWO_WATER_TARGETS = [35, 75];
   const headings = ["NORTH", "NORTHEAST", "EAST", "SOUTHEAST", "SOUTH", "SOUTHWEST", "WEST", "NORTHWEST"];
   const keys = new Set();
   const chronometers = [];
@@ -44,6 +46,7 @@
   const wake = [];
 
   const ship = { x: WIDTH / 2, y: HEIGHT / 2, angle: 0, vx: 0, vy: 0, radius: 16 };
+  const secondShip = { x: WIDTH / 2 - 80, y: HEIGHT * 0.72, angle: 0, vx: 0, vy: 0, radius: 16 };
   const gate = { x: WIDTH - 48, y: HEIGHT / 2, width: 18, open: false, opening: 0 };
   const needleControl = { angle: 0, dragging: false };
   const state = {
@@ -62,6 +65,10 @@
     dripTimer: 0,
     targetAzimuth: 225,
     targetWater: 65,
+    laneWater: [55, 55],
+    laneTargetsCompleted: [false, false],
+    activeVessel: 0,
+    declinationShift: 0,
     gateMatched: false,
     gatePause: 0,
     sound: true,
@@ -102,8 +109,10 @@
     const water = Math.max(0, Math.min(100, state.water));
     const temperature = Math.round(state.temperature);
     const degrees = ((needleControl.angle * 180 / Math.PI) % 360 + 360) % 360;
-    const azimuthMatch = angularDistance(degrees, state.targetAzimuth) <= 7;
-    const waterMatch = Math.abs(water - state.targetWater) <= 4;
+    const azimuthMatch = angularDistance(degrees, effectiveTargetAzimuth()) <= (state.level === 1 ? 10 : 6);
+    const waterMatch = state.level === 1
+      ? Math.abs(water - state.targetWater) <= 6
+      : state.laneTargetsCompleted.every(Boolean);
     const gateReady = azimuthMatch && waterMatch;
 
     ui.score.textContent = formatScore(state.score);
@@ -122,16 +131,24 @@
     ui.azimuth.textContent = `${String(Math.round(degrees)).padStart(3, "0")}°`;
     ui.heading.textContent = headingName(degrees);
     ui.needle.style.transform = `rotate(${needleControl.angle}rad)`;
-    ui.targetAzimuth.textContent = `${String(Math.round(state.targetAzimuth)).padStart(3, "0")}°`;
-    ui.targetWater.textContent = `${Math.round(state.targetWater)}%`;
+    ui.targetAzimuth.textContent = `${String(Math.round(effectiveTargetAzimuth())).padStart(3, "0")}°`;
+    ui.targetWater.textContent = state.level === 1
+      ? `${Math.round(state.targetWater)}%`
+      : `${LEVEL_TWO_WATER_TARGETS[0]}% / ${LEVEL_TWO_WATER_TARGETS[1]}%`;
     ui.gateStatus.textContent = gateReady ? "READY" : gate.open ? "OPEN" : "LOCKED";
     ui.gateStatus.classList.toggle("open", gateReady || gate.open);
     if (ui.levelHint) {
-      ui.levelHint.hidden = state.level !== 1 || state.mode !== "running";
+      ui.levelHint.hidden = state.mode !== "running";
       ui.objectiveProgress.textContent = state.level === 1
         ? `Azimuth ${azimuthMatch ? "matched" : "not matched"} · Water ${waterMatch ? "matched" : "not matched"}`
-        : "";
+        : `North lane ${state.laneTargetsCompleted[0] ? "complete" : "not complete"} · South lane ${state.laneTargetsCompleted[1] ? "complete" : "not complete"} · Azimuth ${azimuthMatch ? "matched" : "not matched"}`;
     }
+  }
+
+  function effectiveTargetAzimuth() {
+    return state.level === 2
+      ? (LEVEL_TWO_AZIMUTH + state.declinationShift + 360) % 360
+      : state.targetAzimuth;
   }
 
   function angularDistance(first, second) {
@@ -173,6 +190,10 @@
     state.dripTimer = 0;
     state.targetAzimuth = LEVEL_ONE_AZIMUTH;
     state.targetWater = LEVEL_ONE_WATER;
+    state.laneWater = [55, 55];
+    state.laneTargetsCompleted = [false, false];
+    state.activeVessel = 0;
+    state.declinationShift = 0;
     state.gateMatched = false;
     state.gatePause = 0;
     gate.open = false;
@@ -184,6 +205,11 @@
     ship.angle = 0;
     ship.vx = 0;
     ship.vy = 0;
+    secondShip.x = WIDTH / 2 - 80;
+    secondShip.y = HEIGHT * 0.72;
+    secondShip.angle = 0;
+    secondShip.vx = 0;
+    secondShip.vy = 0;
     chronometers.length = 0;
     tides.length = 0;
     particles.length = 0;
@@ -193,8 +219,41 @@
     ui.overlayEyebrow.textContent = "Sea chart 01 · The Meridian";
     ui.overlayTitle.textContent = "Beginner cartographer voyage";
     ui.overlayText.textContent = "Steer the single vessel with WASD or the arrow keys. Turn the needle with the left/right arrow keys or drag on the sea chart. Match 225° azimuth and 65% water to open the gate.";
+    ui.levelHint.querySelector("strong").textContent = "Starter objective";
+    ui.levelHint.querySelectorAll("span")[0].textContent = "Turn the needle to 225° and bring the water level to 65%.";
     ui.levelHint.hidden = false;
     updateHud();
+  }
+
+  function beginLevelTwo() {
+    state.level = 2;
+    state.time = 50;
+    state.elapsed = 0;
+    state.spawnChronometer = 0;
+    state.spawnTide = 0.8;
+    state.invulnerable = 0;
+    state.water = 55;
+    state.laneWater = [55, 55];
+    state.laneTargetsCompleted = [false, false];
+    state.activeVessel = 0;
+    state.declinationShift = 0;
+    state.temperature = 18;
+    state.temperatureDirection = 1;
+    state.dripTimer = 0;
+    state.gateMatched = false;
+    gate.open = false;
+    gate.opening = 0;
+    needleControl.angle = (LEVEL_TWO_AZIMUTH * Math.PI / 180);
+    ship.x = WIDTH / 2 - 80;
+    ship.y = HEIGHT * 0.28;
+    secondShip.x = WIDTH / 2 - 80;
+    secondShip.y = HEIGHT * 0.72;
+    chronometers.length = 0;
+    tides.length = 0;
+    particles.length = 0;
+    wake.length = 0;
+    ui.levelHint.querySelector("strong").textContent = "Dual-target challenge";
+    ui.levelHint.querySelectorAll("span")[0].textContent = "Switch vessels with Q/E. Match both water targets and the shifting azimuth.";
   }
 
   function finishGame() {
@@ -214,13 +273,20 @@
 
   function spawnChronometer() {
     const margin = 42;
+    const lane = state.level === 2 ? (chronometers.length % 2) : -1;
+    const y = state.level === 2
+      ? lane === 0
+        ? 90 + Math.random() * (HEIGHT * 0.34)
+        : HEIGHT * 0.58 + Math.random() * (HEIGHT * 0.34)
+      : margin + Math.random() * (HEIGHT - margin * 2);
     chronometers.push({
       x: margin + Math.random() * (WIDTH - margin * 2),
-      y: margin + Math.random() * (HEIGHT - margin * 2),
+      y,
       radius: 13,
       phase: Math.random() * Math.PI * 2,
       age: 0,
-      lifetime: 9
+      lifetime: 9,
+      lane
     });
   }
 
@@ -258,14 +324,14 @@
     }
   }
 
-  function addWake() {
-    const speed = Math.hypot(ship.vx, ship.vy);
+  function addWake(vessel) {
+    const speed = Math.hypot(vessel.vx, vessel.vy);
     if (speed > 25) {
-      wake.push({ x: ship.x - Math.cos(ship.angle) * 15, y: ship.y - Math.sin(ship.angle) * 15, life: 0.5 });
+      wake.push({ x: vessel.x - Math.cos(vessel.angle) * 15, y: vessel.y - Math.sin(vessel.angle) * 15, life: 0.5 });
     }
   }
 
-  function updateShip(dt) {
+  function updateShip(dt, vessel, lane) {
     let inputX = 0;
     let inputY = 0;
     if (keys.has("ArrowLeft") || keys.has("a")) inputX -= 1;
@@ -277,23 +343,29 @@
     if (inputLength) {
       inputX /= inputLength;
       inputY /= inputLength;
-      ship.vx += inputX * 950 * dt;
-      ship.vy += inputY * 950 * dt;
-      ship.angle = Math.atan2(inputY, inputX);
+      vessel.vx += inputX * 950 * dt;
+      vessel.vy += inputY * 950 * dt;
+      vessel.angle = Math.atan2(inputY, inputX);
     }
 
     const damping = Math.pow(0.0018, dt);
-    ship.vx *= damping;
-    ship.vy *= damping;
-    const speed = Math.hypot(ship.vx, ship.vy);
+    vessel.vx *= damping;
+    vessel.vy *= damping;
+    const speed = Math.hypot(vessel.vx, vessel.vy);
     if (speed > 285) {
-      ship.vx = ship.vx / speed * 285;
-      ship.vy = ship.vy / speed * 285;
+      vessel.vx = vessel.vx / speed * 285;
+      vessel.vy = vessel.vy / speed * 285;
     }
 
-    ship.x = Math.max(32, Math.min(WIDTH - 32, ship.x + ship.vx * dt));
-    ship.y = Math.max(32, Math.min(HEIGHT - 32, ship.y + ship.vy * dt));
-    addWake();
+    vessel.x = Math.max(32, Math.min(WIDTH - 32, vessel.x + vessel.vx * dt));
+    if (state.level === 2) {
+      const laneTop = lane === 0 ? 72 : HEIGHT * 0.56;
+      const laneBottom = lane === 0 ? HEIGHT * 0.44 : HEIGHT - 72;
+      vessel.y = Math.max(laneTop, Math.min(laneBottom, vessel.y + vessel.vy * dt));
+    } else {
+      vessel.y = Math.max(32, Math.min(HEIGHT - 32, vessel.y + vessel.vy * dt));
+    }
+    addWake(vessel);
   }
 
   function updateEntities(dt) {
@@ -301,12 +373,17 @@
       const item = chronometers[i];
       item.age += dt;
       item.phase += dt * 3;
-      const distance = Math.hypot(ship.x - item.x, ship.y - item.y);
+      const vessel = state.level === 2 && item.lane === 1 ? secondShip : ship;
+      const distance = Math.hypot(vessel.x - item.x, vessel.y - item.y);
 
       if (distance < ship.radius + item.radius) {
         state.score += 25;
-        state.time = Math.min(MAX_TIME, state.time + 1.5);
-        state.water = Math.min(100, state.water + 4);
+        state.time = Math.min(state.level === 2 ? 50 : MAX_TIME, state.time + (state.level === 2 ? 0.5 : 1.5));
+        if (state.level === 2) {
+          state.laneWater[item.lane] = Math.min(100, state.laneWater[item.lane] + 4);
+        } else {
+          state.water = Math.min(100, state.water + 4);
+        }
         createBurst(item.x, item.y, "#efbd62", 18);
         chronometers.splice(i, 1);
         playTone(680, 0.14);
@@ -328,9 +405,15 @@
       }
 
       const distance = Math.hypot(ship.x - tide.x, ship.y - tide.y);
-      if (distance < ship.radius + tide.radius - 3 && state.invulnerable <= 0) {
+      const secondDistance = Math.hypot(secondShip.x - tide.x, secondShip.y - tide.y);
+      if ((distance < ship.radius + tide.radius - 3 || secondDistance < secondShip.radius + tide.radius - 3) && state.invulnerable <= 0) {
         state.time = Math.max(0, state.time - 7);
-        state.water = Math.max(0, state.water - 8);
+        if (state.level === 2) {
+          state.laneWater[distance < secondDistance ? 0 : 1] = Math.max(0, state.laneWater[distance < secondDistance ? 0 : 1] - 8);
+          state.declinationShift = (state.declinationShift + 18) % 360;
+        } else {
+          state.water = Math.max(0, state.water - 8);
+        }
         state.invulnerable = 1.1;
         createBurst(tide.x, tide.y, "#ef665f", 22);
         tides.splice(i, 1);
@@ -355,27 +438,42 @@
   }
 
   function updateInstrumentSystem(dt) {
-    const temperaturePhase = Math.sin(state.elapsed * Math.PI / 7);
-    state.temperatureDirection = Math.cos(state.elapsed * Math.PI / 7) >= 0 ? 1 : -1;
-    state.temperature = 18 + temperaturePhase * 8;
+    const cycleLength = state.level === 2 ? 4.5 : 7;
+    const temperaturePhase = Math.sin(state.elapsed * Math.PI / cycleLength);
+    state.temperatureDirection = Math.cos(state.elapsed * Math.PI / cycleLength) >= 0 ? 1 : -1;
+    state.temperature = 18 + temperaturePhase * (state.level === 2 ? 11 : 8);
 
     if (state.dripTimer <= 0) {
       state.dripTimer = state.level === 1 ? 1.2 : 0.42;
       const change = state.level === 1 ? 0.6 : state.temperatureDirection * 2.2;
-      state.water = Math.max(8, Math.min(92, state.water + change));
+      if (state.level === 2) {
+        state.laneWater = state.laneWater.map(value => Math.max(8, Math.min(92, value + change)));
+        state.water = Math.round((state.laneWater[0] + state.laneWater[1]) / 2);
+      } else {
+        state.water = Math.max(8, Math.min(92, state.water + change));
+      }
     }
 
     const degrees = ((needleControl.angle * 180 / Math.PI) % 360 + 360) % 360;
-    const azimuthMatch = angularDistance(degrees, state.targetAzimuth) <= (state.level === 1 ? 10 : 7);
-    const waterMatch = Math.abs(state.water - state.targetWater) <= (state.level === 1 ? 6 : 4);
+    if (state.level === 2) {
+      state.declinationShift = 12 * Math.sin(state.elapsed * 0.75);
+      state.laneTargetsCompleted = state.laneWater.map((value, index) =>
+        Math.abs(value - LEVEL_TWO_WATER_TARGETS[index]) <= 3
+      );
+    }
+    const azimuthMatch = angularDistance(degrees, effectiveTargetAzimuth()) <= (state.level === 1 ? 10 : 6);
+    const waterMatch = state.level === 1
+      ? Math.abs(state.water - state.targetWater) <= 6
+      : state.laneTargetsCompleted.every(Boolean);
 
     if (!gate.open && !state.gateMatched && azimuthMatch && waterMatch) {
       state.gateMatched = true;
       gate.open = true;
       gate.opening = 1.8;
-      state.score += 250;
-      state.level += 1;
-      state.time = Math.min(MAX_TIME, state.time + 12);
+      state.score += state.level === 1 ? 250 : 500;
+      if (state.level === 1) {
+        beginLevelTwo();
+      }
       createBurst(gate.x, gate.y, "#73d6c2", 28);
       playTone(880, 0.28);
     }
@@ -385,9 +483,7 @@
       if (gate.opening <= 0) {
         gate.open = false;
         state.gateMatched = false;
-        const targets = [45, 90, 135, 180, 225, 270, 315, 360];
-        state.targetAzimuth = targets[(state.level - 1) % targets.length];
-        state.targetWater = [35, 45, 55, 65, 75, 85][(state.level - 1) % 6];
+        if (state.level === 2) finishGame();
       }
     }
   }
@@ -400,7 +496,11 @@
     state.spawnTide -= dt;
     state.dripTimer -= dt;
 
-    updateShip(dt);
+    if (state.level === 2) {
+      updateShip(dt, state.activeVessel === 0 ? ship : secondShip, state.activeVessel);
+    } else {
+      updateShip(dt, ship, 0);
+    }
     updateEntities(dt);
     updateInstrumentSystem(dt);
 
@@ -486,6 +586,23 @@
       ctx.fillText("CALM CURRENT", WIDTH - 126, 24);
       ctx.restore();
     }
+
+    if (state.level === 2) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(239, 189, 98, 0.32)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([16, 12]);
+      ctx.beginPath();
+      ctx.moveTo(24, HEIGHT * 0.5);
+      ctx.lineTo(WIDTH - 24, HEIGHT * 0.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(216, 196, 154, 0.65)";
+      ctx.font = "10px DM Sans, sans-serif";
+      ctx.fillText("NORTH LANE · 35%", 24, 34);
+      ctx.fillText("SOUTH LANE · 75%", 24, HEIGHT - 18);
+      ctx.restore();
+    }
   }
 
   function drawChronometer(item) {
@@ -538,10 +655,22 @@
   }
 
   function drawShip() {
+    drawVessel(ship, state.level === 2 && state.activeVessel === 0);
+    if (state.level === 2) drawVessel(secondShip, state.activeVessel === 1);
+  }
+
+  function drawVessel(vessel, active) {
     ctx.save();
     ctx.globalAlpha = state.invulnerable > 0 && Math.floor(state.elapsed * 12) % 2 ? 0.35 : 1;
-    ctx.translate(ship.x, ship.y);
-    ctx.rotate(ship.angle);
+    ctx.translate(vessel.x, vessel.y);
+    ctx.rotate(vessel.angle);
+    if (active) {
+      ctx.strokeStyle = "#efbd62";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 27, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.shadowColor = "#73d6c2";
     ctx.shadowBlur = 18;
     ctx.fillStyle = "#73d6c2";
@@ -621,6 +750,13 @@
 
   window.addEventListener("keydown", event => {
     const key = keyName(event);
+    if (key === "q" || key === "e") {
+      if (state.mode === "running" && state.level === 2) {
+        state.activeVessel = key === "q" ? 0 : 1;
+        updateHud();
+      }
+      return;
+    }
     if (["w", "a", "s", "d"].includes(key)) {
       event.preventDefault();
       keys.add(key);
