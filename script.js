@@ -69,6 +69,8 @@
     laneTargetsCompleted: [false, false],
     activeVessel: 0,
     declinationShift: 0,
+    stormDeclinationShift: 0,
+    stormFlash: 0,
     gateMatched: false,
     gatePause: 0,
     transitionTimer: 0,
@@ -145,13 +147,13 @@
       ui.levelHint.hidden = state.mode !== "running";
       ui.objectiveProgress.textContent = state.level === 1
         ? `Azimuth ${azimuthMatch ? "matched" : "not matched"} · Water ${waterMatch ? "matched" : "not matched"}`
-        : `North lane ${state.laneTargetsCompleted[0] ? "complete" : "not complete"} · South lane ${state.laneTargetsCompleted[1] ? "complete" : "not complete"} · Azimuth ${azimuthMatch ? "matched" : "not matched"}`;
+        : `North lane ${state.laneTargetsCompleted[0] ? "complete" : "not complete"} · South lane ${state.laneTargetsCompleted[1] ? "complete" : "not complete"} · Azimuth ${azimuthMatch ? "matched" : "not matched"}${state.stormFlash > 0 ? " · DECLINATION STORM" : ""}`;
     }
   }
 
   function effectiveTargetAzimuth() {
     return state.level === 2
-      ? (LEVEL_TWO_AZIMUTH + state.declinationShift + 360) % 360
+      ? (LEVEL_TWO_AZIMUTH + state.declinationShift + state.stormDeclinationShift + 360) % 360
       : state.targetAzimuth;
   }
 
@@ -198,6 +200,8 @@
     state.laneTargetsCompleted = [false, false];
     state.activeVessel = 0;
     state.declinationShift = 0;
+    state.stormDeclinationShift = 0;
+    state.stormFlash = 0;
     state.gateMatched = false;
     state.gatePause = 0;
     state.transitionTimer = 0;
@@ -243,6 +247,8 @@
     state.laneTargetsCompleted = [false, false];
     state.activeVessel = 0;
     state.declinationShift = 0;
+    state.stormDeclinationShift = 0;
+    state.stormFlash = 0;
     state.temperature = 18;
     state.temperatureDirection = 1;
     state.dripTimer = 0;
@@ -458,7 +464,9 @@
           if (state.level === 2) {
             const lane = distance < secondDistance ? 0 : 1;
             state.laneWater[lane] = Math.max(0, state.laneWater[lane] - 8);
-            state.declinationShift = (state.declinationShift + 18) % 360;
+            const direction = Math.random() < 0.5 ? -1 : 1;
+            state.stormDeclinationShift = (state.stormDeclinationShift + direction * 18 + 360) % 360;
+            state.stormFlash = 1.4;
           } else {
             state.water = Math.max(0, state.water - 8);
           }
@@ -541,6 +549,7 @@
     state.elapsed += dt;
     state.time = Math.max(0, state.time - dt);
     state.invulnerable = Math.max(0, state.invulnerable - dt);
+    state.stormFlash = Math.max(0, state.stormFlash - dt);
     state.spawnChronometer -= dt;
     state.spawnTide -= dt;
     state.dripTimer -= dt;
@@ -683,8 +692,10 @@
     ctx.save();
     ctx.translate(tide.x, tide.y);
     ctx.rotate(tide.angle);
-    ctx.fillStyle = "rgba(239, 102, 95, 0.16)";
-    ctx.strokeStyle = "#ef665f";
+    ctx.fillStyle = state.level === 2 && state.stormFlash > 0
+      ? "rgba(239, 189, 98, 0.22)"
+      : "rgba(239, 102, 95, 0.16)";
+    ctx.strokeStyle = state.level === 2 && state.stormFlash > 0 ? "#efbd62" : "#ef665f";
     ctx.lineWidth = 3;
     ctx.shadowColor = "#ef665f";
     ctx.shadowBlur = 14;
@@ -700,6 +711,14 @@
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    if (state.level === 2) {
+      ctx.rotate(-tide.angle);
+      ctx.fillStyle = "#ffe3a3";
+      ctx.font = "bold 8px DM Sans, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("DECLINATION", 0, -31);
+    }
     ctx.restore();
   }
 
