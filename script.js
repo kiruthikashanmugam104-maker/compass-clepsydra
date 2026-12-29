@@ -61,6 +61,7 @@
     mode: "ready",
     score: 0,
     best: readNumber("compass-clepsydra-best"),
+    unlockedLevel: Math.max(1, Math.min(2, readNumber("compass-clepsydra-unlocked-level"))),
     time: MAX_TIME,
     elapsed: 0,
     level: 1,
@@ -103,6 +104,16 @@
     } catch (_) {
       // Gameplay remains available when storage is blocked.
     }
+
+    function saveUnlockedLevel(level) {
+      const unlocked = Math.max(state.unlockedLevel, level);
+      state.unlockedLevel = unlocked;
+      try {
+        localStorage.setItem("compass-clepsydra-unlocked-level", String(unlocked));
+      } catch (_) {
+        // Progress remains available for the current session.
+      }
+    }
   }
 
   function formatScore(value) {
@@ -138,6 +149,9 @@
 
     ui.score.textContent = formatScore(state.score);
     ui.best.textContent = formatScore(state.best);
+    ui.level.title = state.unlockedLevel === 2
+      ? "Level 2 unlocked"
+      : "Complete Level 1 to unlock Level 2";
     ui.time.textContent = state.time.toFixed(1);
     ui.level.textContent = String(state.level).padStart(2, "0");
     ui.timeFill.style.width = `${Math.max(0, state.time / levelTimeLimit * 100)}%`;
@@ -262,11 +276,15 @@
     ui.overlayText.textContent = "Steer the single vessel with WASD or the arrow keys. Turn the needle with the left/right arrow keys or drag on the sea chart. Match 225° azimuth and 65% water to open the gate.";
     ui.levelHint.querySelector("strong").textContent = "Starter objective";
     ui.levelHint.querySelectorAll("span")[0].textContent = "Turn the needle to 225° and bring the water level to 65%.";
+    ui.levelHint.querySelectorAll("span")[1].textContent = state.unlockedLevel >= 2
+      ? "Level 2 unlocked"
+      : "Complete this level to unlock Level 2";
     ui.levelHint.hidden = false;
     updateHud();
   }
 
   function beginLevelTwo() {
+    saveUnlockedLevel(2);
     state.level = 2;
     state.time = 50;
     state.elapsed = 0;
@@ -298,7 +316,7 @@
     tides.length = 0;
     particles.length = 0;
     wake.length = 0;
-    ui.overlayEyebrow.textContent = "Sea chart 02 · The Veiled Current";
+    ui.overlayEyebrow.textContent = "Level 2 unlocked · Sea chart 02";
     ui.overlayTitle.textContent = "Dual-target challenge";
     ui.overlayText.textContent = "Use Q/E to switch between the north and south vessels. Bring the north lane to 35%, the south lane to 75%, and align with the shifting azimuth target. Storms reduce water and shift declination.";
     ui.start.textContent = "Begin level 2";
@@ -307,6 +325,7 @@
     updateHud();
     ui.levelHint.querySelector("strong").textContent = "Dual-target challenge";
     ui.levelHint.querySelectorAll("span")[0].textContent = "Switch vessels with Q/E. Match both water targets and the shifting azimuth.";
+    ui.levelHint.querySelectorAll("span")[1].textContent = "Level 2 unlocked";
     ui.northLane.classList.add("active");
     ui.southLane.classList.remove("active");
   }
@@ -326,7 +345,7 @@
     updateHud();
     ui.overlayEyebrow.textContent = "Voyage complete";
     ui.overlayTitle.textContent = "Victory!";
-    ui.overlayText.textContent = `Both levels cleared. Final score ${formatScore(state.score)}.`;
+    ui.overlayText.textContent = `Both levels cleared. Level 2 is unlocked for future voyages. Final score ${formatScore(state.score)}.`;
     ui.start.textContent = "Chart another voyage";
     ui.overlay.classList.remove("hidden");
   }

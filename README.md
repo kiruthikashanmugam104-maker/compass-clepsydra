@@ -39,6 +39,7 @@ Complete both levels by matching the required compass azimuth and water-level ob
 - Optional sound effects
 - Persistent best-score storage
 - Level transition with instructions and objectives
+- Persistent Level 2 unlocking after Level 1 completion
 - Victory and game-over screens
 - Keyboard, mouse, and touch-control support
 
