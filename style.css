@@ -1,15 +1,17 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Unbounded:wght@500;700&display=swap');
 
 :root {
-  --ink: #07111f;
-  --panel: #0d1c2e;
-  --panel-light: #13283e;
-  --gold: #f5c451;
-  --gold-light: #ffe9a6;
-  --red: #ff5b62;
-  --mint: #66e0c1;
-  --white: #eef5f8;
-  --muted: #8ba2b7;
+  --ink: #061721;
+  --deep: #082637;
+  --panel: #0b2d40;
+  --panel-soft: #10384b;
+  --chart: #d8c49a;
+  --gold: #efbd62;
+  --gold-light: #ffe3a3;
+  --red: #ef665f;
+  --mint: #73d6c2;
+  --white: #eef3e8;
+  --muted: #91aaa9;
 }
 
 * {
@@ -24,9 +26,9 @@ body {
   overflow-x: hidden;
   color: var(--white);
   background:
-    radial-gradient(circle at 15% 10%, rgba(102, 224, 193, .12), transparent 28rem),
-    radial-gradient(circle at 85% 85%, rgba(245, 196, 81, .1), transparent 30rem),
-    var(--ink);
+    radial-gradient(circle at 10% 15%, rgba(115, 214, 194, .11), transparent 26rem),
+    radial-gradient(circle at 90% 80%, rgba(239, 189, 98, .09), transparent 28rem),
+    linear-gradient(135deg, #061721 0%, #0a2634 52%, #061721 100%);
   font-family: "DM Sans", system-ui, sans-serif;
 }
 
@@ -35,45 +37,73 @@ body::before {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  opacity: .16;
-  background-image: linear-gradient(rgba(255, 255, 255, .03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, .03) 1px, transparent 1px);
-  background-size: 32px 32px;
+  opacity: .22;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 35px, rgba(216, 196, 154, .08) 36px),
+    repeating-linear-gradient(90deg, transparent 0 35px, rgba(216, 196, 154, .08) 36px);
 }
 
-.game-shell {
-  width: min(1040px, calc(100% - 32px));
-  padding: 24px 0;
+.chart-shell {
+  position: relative;
+  z-index: 1;
+  width: min(1180px, calc(100% - 28px));
+  padding: 22px 0;
 }
 
 .topbar,
-.hud,
-footer {
+.instrument-grid,
+footer,
+.top-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
 }
 
 .topbar {
-  margin-bottom: 18px;
+  justify-content: space-between;
+  margin-bottom: 16px;
 }
 
 .brand {
   display: flex;
-  gap: 14px;
+  gap: 15px;
   align-items: center;
 }
 
-.brand-mark {
-  width: 48px;
-  height: 48px;
+.brand-seal {
+  position: relative;
+  width: 52px;
+  height: 52px;
   display: grid;
   place-items: center;
+  flex: 0 0 auto;
   border: 2px solid var(--gold);
   border-radius: 50%;
   color: var(--gold);
-  font: 700 22px "Unbounded", sans-serif;
-  box-shadow: inset 0 0 0 5px var(--ink), 0 0 22px rgba(245, 196, 81, .22);
+  font: 700 15px "Unbounded", sans-serif;
+}
+
+.brand-seal::before,
+.brand-seal::after {
+  content: "";
+  position: absolute;
+  border: 1px solid rgba(239, 189, 98, .45);
+  border-radius: 50%;
+}
+
+.brand-seal::before {
+  inset: 5px;
+}
+
+.brand-seal::after {
+  inset: 13px;
+}
+
+.brand-seal i {
+  position: absolute;
+  width: 2px;
+  height: 34px;
+  background: linear-gradient(var(--red) 50%, var(--gold) 50%);
+  transform: rotate(18deg);
 }
 
 h1,
@@ -88,91 +118,220 @@ h2 {
 }
 
 h1 {
-  font-size: clamp(18px, 3vw, 28px);
+  font-size: clamp(19px, 3vw, 29px);
   letter-spacing: -.04em;
 }
 
-.eyebrow {
+.eyebrow,
+.instrument-label,
+.panel-title {
   color: var(--gold);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: .18em;
+  letter-spacing: .16em;
   text-transform: uppercase;
 }
 
-.icon-button {
-  width: 42px;
-  height: 42px;
-  border: 1px solid #28435d;
-  border-radius: 50%;
-  color: var(--gold);
-  background: rgba(13, 28, 46, .75);
-  font-size: 20px;
+.top-actions {
+  gap: 9px;
+}
+
+.icon-button,
+.secondary-button {
+  height: 40px;
+  border: 1px solid #315769;
+  color: var(--white);
+  background: rgba(11, 45, 64, .8);
   cursor: pointer;
 }
 
-.hud {
-  margin-bottom: 10px;
-  padding: 12px 18px;
-  border: 1px solid #28435d;
-  border-radius: 14px 14px 4px 4px;
-  background: rgba(13, 28, 46, .88);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, .2);
+.icon-button {
+  width: 40px;
+  border-radius: 50%;
+  color: var(--gold);
+  font-size: 19px;
 }
 
-.stat {
-  min-width: 110px;
+.secondary-button {
+  padding: 0 16px;
+  border-radius: 999px;
+  font: 600 12px "DM Sans", sans-serif;
+}
+
+.icon-button:hover,
+.secondary-button:hover {
+  border-color: var(--gold);
+  background: #174457;
+}
+
+.instrument-grid {
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 10px;
+  border: 1px solid #315769;
+  background: rgba(11, 45, 64, .88);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, .22);
 }
 
-.stat-center {
-  width: min(360px, 48%);
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 12px;
+.instrument {
+  min-height: 68px;
+  padding: 12px 18px;
+  border-right: 1px solid #315769;
 }
 
-.stat-right {
-  text-align: right;
+.instrument:last-child {
+  border-right: 0;
 }
 
-.stat-label {
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+.instrument strong {
+  display: block;
+  margin-top: 4px;
+  font: 700 18px "Unbounded", sans-serif;
 }
 
-.stat strong {
-  font-family: "Unbounded", sans-serif;
-  font-size: 17px;
-}
-
-.time-track {
-  height: 5px;
+.timer-track {
+  height: 4px;
+  margin-top: 7px;
   overflow: hidden;
   border-radius: 99px;
-  background: #24384c;
+  background: #204658;
 }
 
-.time-track span {
+.timer-track span {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--mint), var(--gold));
+  background: var(--mint);
   transition: width .1s linear;
+}
+
+.chart-layout {
+  display: grid;
+  grid-template-columns: 155px minmax(0, 1fr) 155px;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.instrument-panel {
+  padding: 17px 12px;
+  border: 1px solid #315769;
+  background:
+    linear-gradient(rgba(216, 196, 154, .025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(216, 196, 154, .025) 1px, transparent 1px),
+    rgba(11, 45, 64, .9);
+  background-size: 18px 18px;
+  text-align: center;
+}
+
+.left-panel {
+  border-radius: 12px 4px 4px 12px;
+}
+
+.right-panel {
+  border-radius: 4px 12px 12px 4px;
+}
+
+.panel-title {
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.compass {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  margin: 18px auto 12px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(from 0deg, rgba(239, 189, 98, .22) 0deg 1deg, transparent 1deg 15deg),
+    rgba(6, 23, 33, .75);
+  box-shadow: inset 0 0 0 8px rgba(239, 189, 98, .06), 0 0 22px rgba(239, 189, 98, .08);
+}
+
+.compass-ring {
+  position: absolute;
+  inset: 18px;
+  border: 1px solid rgba(238, 243, 232, .35);
+  border-radius: 50%;
+}
+
+.compass span {
+  position: absolute;
+  color: var(--muted);
+  font: 600 9px "DM Sans", sans-serif;
+}
+
+.north {
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.east {
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.south {
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.west {
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.compass i {
+  position: absolute;
+  z-index: 2;
+  left: calc(50% - 3px);
+  top: 16px;
+  width: 6px;
+  height: 78px;
+  background: linear-gradient(var(--red) 0 50%, var(--white) 50%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  transform-origin: 50% 50%;
+  transition: transform .12s linear;
+}
+
+.compass b {
+  position: absolute;
+  z-index: 3;
+  inset: 50% auto auto 50%;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background: var(--ink);
+  transform: translate(-50%, -50%);
+}
+
+#azimuth,
+#temperatureValue {
+  display: block;
+  color: var(--gold-light);
+  font: 700 17px "Unbounded", sans-serif;
+}
+
+.left-panel small,
+.right-panel small {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: .12em;
 }
 
 .arena {
   position: relative;
   overflow: hidden;
-  border: 1px solid #28435d;
-  border-radius: 4px 4px 18px 18px;
-  background: #081625;
-  box-shadow: 0 28px 70px rgba(0, 0, 0, .42);
+  border: 1px solid #315769;
+  border-radius: 4px;
+  background: #082637;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
   aspect-ratio: 16 / 9;
 }
 
@@ -189,7 +348,7 @@ canvas {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(4, 12, 22, .66);
+  background: rgba(5, 23, 33, .76);
   backdrop-filter: blur(5px);
   transition: opacity .25s;
 }
@@ -200,31 +359,31 @@ canvas {
 }
 
 .overlay-card {
-  max-width: 440px;
+  max-width: 480px;
   text-align: center;
 }
 
 .overlay h2 {
   margin: 10px 0 12px;
-  font-size: clamp(28px, 6vw, 48px);
+  font-size: clamp(25px, 5vw, 43px);
   letter-spacing: -.06em;
 }
 
 .overlay-card > p:not(.eyebrow, .controls-hint) {
-  color: #b7c7d3;
+  color: #bacaca;
   line-height: 1.65;
 }
 
 .overlay button {
-  margin-top: 22px;
-  padding: 13px 24px;
+  margin-top: 21px;
+  padding: 13px 25px;
   border: 0;
   border-radius: 999px;
   color: var(--ink);
   background: var(--gold);
-  font: 600 14px "DM Sans", sans-serif;
+  font: 700 13px "DM Sans", sans-serif;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(245, 196, 81, .22);
+  box-shadow: 0 8px 24px rgba(239, 189, 98, .22);
 }
 
 .overlay button:hover {
@@ -233,49 +392,107 @@ canvas {
 }
 
 .controls-hint {
-  margin-top: 14px;
+  margin-top: 13px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
 }
 
-.compass {
+.chart-label {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 56px;
-  height: 56px;
+  color: rgba(216, 196, 154, .55);
+  font: 600 8px "DM Sans", sans-serif;
+  letter-spacing: .16em;
+  pointer-events: none;
+}
+
+.chart-label-a {
+  top: 12px;
+  left: 14px;
+}
+
+.chart-label-b {
+  right: 14px;
+  bottom: 12px;
+}
+
+.meter-block + .meter-block {
+  margin-top: 26px;
+  padding-top: 24px;
+  border-top: 1px solid #315769;
+}
+
+.water-meter {
+  position: relative;
+  width: 54px;
+  height: 104px;
+  margin: 14px auto 8px;
+  overflow: hidden;
+  border: 2px solid var(--muted);
+  border-radius: 8px 8px 26px 26px;
+  background: rgba(6, 23, 33, .8);
+}
+
+.water-fill {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  height: 100%;
+  border-radius: 4px 4px 20px 20px;
+  background: linear-gradient(#73d6c2, #1e8195);
+  transition: height .25s ease;
+}
+
+.water-meter span {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(238, 245, 248, .25);
-  border-radius: 50%;
-  color: var(--muted);
-  background: rgba(7, 17, 31, .55);
-  font: 600 10px "DM Sans", sans-serif;
+  color: var(--white);
+  font: 700 11px "Unbounded", sans-serif;
+  text-shadow: 0 1px 3px #061721;
 }
 
-.compass::after {
+.thermometer {
+  position: relative;
+  width: 17px;
+  height: 82px;
+  margin: 15px auto 8px;
+  border: 2px solid var(--muted);
+  border-radius: 99px;
+  background: #061721;
+}
+
+.thermometer::after {
   content: "";
   position: absolute;
-  width: 38px;
-  height: 38px;
-  border: 1px dashed rgba(238, 245, 248, .18);
+  left: 50%;
+  bottom: -9px;
+  width: 27px;
+  height: 27px;
+  border: 2px solid var(--muted);
   border-radius: 50%;
+  background: var(--red);
+  transform: translateX(-50%);
 }
 
-.compass i {
+.thermometer i {
   position: absolute;
-  width: 2px;
-  height: 22px;
-  border-radius: 2px;
-  background: linear-gradient(var(--red) 50%, var(--white) 50%);
-  transform-origin: 50% 50%;
-  transition: transform .12s linear;
+  right: 3px;
+  bottom: 3px;
+  left: 3px;
+  height: 45%;
+  border-radius: 99px;
+  background: linear-gradient(var(--gold), var(--red));
+  transition: height .3s ease;
 }
 
 footer {
-  padding: 14px 4px 0;
+  justify-content: space-between;
+  padding: 13px 4px 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .key {
@@ -320,7 +537,7 @@ footer {
 .touch-controls button {
   width: 52px;
   height: 52px;
-  border: 1px solid #28435d;
+  border: 1px solid #315769;
   border-radius: 12px;
   color: var(--white);
   background: var(--panel);
@@ -333,26 +550,107 @@ footer {
   background: var(--gold);
 }
 
+@media (max-width: 850px) {
+  .chart-layout {
+    grid-template-columns: 115px minmax(0, 1fr) 115px;
+  }
+
+  .instrument-panel {
+    padding: 14px 8px;
+  }
+
+  .compass {
+    width: 88px;
+    height: 88px;
+  }
+
+  .compass i {
+    top: 14px;
+    height: 60px;
+  }
+
+  .water-meter {
+    width: 48px;
+  }
+}
+
 @media (max-width: 650px) {
-  .game-shell {
-    width: min(100% - 20px, 1040px);
+  .chart-shell {
+    width: min(100% - 18px, 1180px);
   }
 
-  .hud {
-    padding: 10px 12px;
+  .instrument-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 
-  .stat {
-    min-width: 70px;
+  .instrument:nth-child(2) {
+    border-right: 0;
   }
 
-  .stat-center {
-    width: 48%;
-    gap: 7px;
+  .instrument:nth-child(-n + 2) {
+    border-bottom: 1px solid #315769;
   }
 
-  .stat strong {
-    font-size: 13px;
+  .chart-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .instrument-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+  }
+
+  .left-panel,
+  .right-panel {
+    border-radius: 8px;
+  }
+
+  .left-panel .panel-title,
+  .left-panel small,
+  .right-panel .panel-title,
+  .right-panel small {
+    display: none;
+  }
+
+  .compass {
+    width: 76px;
+    height: 76px;
+    margin: 8px 12px;
+  }
+
+  .compass i {
+    top: 11px;
+    height: 54px;
+  }
+
+  .meter-block {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .meter-block + .meter-block {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .water-meter {
+    width: 34px;
+    height: 64px;
+    margin: 0;
+  }
+
+  .thermometer {
+    width: 14px;
+    height: 54px;
+    margin: 0;
+  }
+
+  .thermometer::after {
+    width: 22px;
+    height: 22px;
   }
 
   .touch-controls {
@@ -365,11 +663,6 @@ footer {
 
   footer > p:first-child {
     display: none;
-  }
-
-  .compass {
-    width: 44px;
-    height: 44px;
   }
 }
 

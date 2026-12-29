@@ -7,11 +7,20 @@
   const bestEl = document.getElementById("best");
   const timeText = document.getElementById("timeText");
   const timeFill = document.getElementById("timeFill");
+  const levelEl = document.getElementById("level");
+  const waterFill = document.getElementById("waterFill");
+  const waterValue = document.getElementById("waterValue");
+  const temperatureValue = document.getElementById("temperatureValue");
+  const temperatureFill = document.getElementById("temperatureFill");
+  const temperatureText = document.getElementById("temperatureText");
+  const azimuthEl = document.getElementById("azimuth");
+  const headingEl = document.getElementById("heading");
   const overlay = document.getElementById("overlay");
   const overlayEyebrow = document.getElementById("overlayEyebrow");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayText = document.getElementById("overlayText");
   const startButton = document.getElementById("startButton");
+  const restartButton = document.getElementById("restartButton");
   const needle = document.getElementById("needle");
   const soundButton = document.getElementById("soundButton");
 
@@ -54,13 +63,28 @@
   }
 
   function updateHud() {
+    const level = Math.floor(score / 100) + 1;
+    const waterPercent = Math.max(0, timeLeft / 60 * 100);
+    const temperature = Math.round(18 + elapsed * .045 + score * .012);
+    const degrees = ((player.angle * 180 / Math.PI + 90) % 360 + 360) % 360;
+    const headings = ["NORTH", "NORTHEAST", "EAST", "SOUTHEAST", "SOUTH", "SOUTHWEST", "WEST", "NORTHWEST"];
+    const headingIndex = Math.round(degrees / 45) % 8;
+
     scoreEl.textContent = formatScore(score);
     bestEl.textContent = formatScore(best);
+    levelEl.textContent = String(level).padStart(2, "0");
     timeText.textContent = timeLeft.toFixed(1);
     timeFill.style.width = `${Math.max(0, timeLeft / 60 * 100)}%`;
     timeFill.style.background = timeLeft < 15
       ? "linear-gradient(90deg, #ff5b62, #ffc0a6)"
       : "linear-gradient(90deg, #66e0c1, #f5c451)";
+    waterFill.style.height = `${waterPercent}%`;
+    waterValue.textContent = `${Math.round(waterPercent)}%`;
+    temperatureValue.textContent = `${temperature}°C`;
+    temperatureFill.style.height = `${Math.min(100, Math.max(25, (temperature - 10) * 4))}%`;
+    temperatureText.textContent = temperature >= 25 ? "WARM CURRENT" : "CALM WATER";
+    azimuthEl.textContent = `${String(Math.round(degrees)).padStart(3, "0")}°`;
+    headingEl.textContent = headings[headingIndex];
   }
 
   function beep(frequency, duration = .08, volume = .035) {
@@ -96,6 +120,8 @@
     player.y = H / 2;
     player.vx = 0;
     player.vy = 0;
+    player.angle = 0;
+    needle.style.transform = "rotate(90deg)";
     running = true;
     ended = false;
     overlay.classList.add("hidden");
@@ -276,13 +302,14 @@
 
   function drawBackground() {
     const gradient = ctx.createRadialGradient(W / 2, H / 2, 30, W / 2, H / 2, W * .65);
-    gradient.addColorStop(0, "#102940");
-    gradient.addColorStop(1, "#07111f");
+    gradient.addColorStop(0, "#16465a");
+    gradient.addColorStop(.55, "#0c3348");
+    gradient.addColorStop(1, "#061721");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
-    ctx.strokeStyle = "rgba(102, 224, 193, .07)";
+    ctx.strokeStyle = "rgba(216, 196, 154, .13)";
     ctx.lineWidth = 1;
     const grid = 48;
     const offset = (elapsed * 7) % grid;
@@ -298,6 +325,31 @@
       ctx.lineTo(W, y);
       ctx.stroke();
     }
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(216, 196, 154, .16)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([7, 8]);
+    ctx.beginPath();
+    ctx.moveTo(W * .08, H * .18);
+    ctx.bezierCurveTo(W * .28, H * .02, W * .35, H * .42, W * .57, H * .28);
+    ctx.bezierCurveTo(W * .73, H * .18, W * .84, H * .48, W * .94, H * .32);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(W * .12, H * .82);
+    ctx.bezierCurveTo(W * .32, H * .61, W * .42, H * .92, W * .66, H * .72);
+    ctx.bezierCurveTo(W * .78, H * .62, W * .87, H * .84, W * .96, H * .68);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = "rgba(216, 196, 154, .28)";
+    ctx.font = "600 9px DM Sans";
+    ctx.fillText("N 45°", 18, 24);
+    ctx.fillText("S 45°", 18, H - 18);
+    ctx.fillText("E 12°", W - 58, H - 18);
     ctx.restore();
 
     for (const star of stars) {
@@ -455,6 +507,11 @@
   });
 
   startButton.addEventListener("click", () => {
+    resetGame();
+    beep(440, .1);
+  });
+
+  restartButton.addEventListener("click", () => {
     resetGame();
     beep(440, .1);
   });

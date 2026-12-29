@@ -3,56 +3,98 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#07111f">
+  <meta name="theme-color" content="#071824">
   <title>Compass Clepsydra</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="game-shell">
+  <main class="chart-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">C</span>
+        <div class="brand-seal" aria-hidden="true">
+          <span>N</span>
+          <i></i>
+        </div>
         <div>
-          <p class="eyebrow">Arcade Expedition</p>
+          <p class="eyebrow">Nautical expedition · Chart 01</p>
           <h1>Compass Clepsydra</h1>
         </div>
       </div>
-      <button id="soundButton" class="icon-button" type="button" aria-label="Toggle sound" title="Toggle sound">
-        <span aria-hidden="true">♪</span>
-      </button>
+      <div class="top-actions">
+        <button id="restartButton" class="secondary-button" type="button">Restart</button>
+        <button id="soundButton" class="icon-button" type="button" aria-label="Toggle sound" title="Toggle sound">♪</button>
+      </div>
     </header>
 
-    <section class="hud" aria-label="Game status">
-      <div class="stat">
-        <span class="stat-label">Score</span>
+    <section class="instrument-grid" aria-label="Navigation instruments">
+      <div class="instrument score-instrument">
+        <span class="instrument-label">Score</span>
         <strong id="score">0000</strong>
       </div>
-      <div class="stat stat-center">
-        <span class="stat-label">Time</span>
-        <div class="time-track"><span id="timeFill"></span></div>
+      <div class="instrument">
+        <span class="instrument-label">Time remaining</span>
         <strong id="timeText">60.0</strong>
+        <div class="timer-track"><span id="timeFill"></span></div>
       </div>
-      <div class="stat stat-right">
-        <span class="stat-label">Best</span>
+      <div class="instrument">
+        <span class="instrument-label">Current level</span>
+        <strong id="level">01</strong>
+      </div>
+      <div class="instrument">
+        <span class="instrument-label">Best voyage</span>
         <strong id="best">0000</strong>
       </div>
     </section>
 
-    <section class="arena" aria-label="Compass Clepsydra game">
-      <canvas id="gameCanvas" width="960" height="540"></canvas>
-      <div id="overlay" class="overlay">
-        <div class="overlay-card">
-          <p id="overlayEyebrow" class="eyebrow">The sands are shifting</p>
-          <h2 id="overlayTitle">Find the flow</h2>
-          <p id="overlayText">Collect golden sand before the hourglass empties. Avoid the red currents.</p>
-          <button id="startButton" type="button">Begin expedition</button>
-          <p class="controls-hint">Move with WASD or arrow keys · Touch controls also available</p>
+    <section class="chart-layout">
+      <aside class="instrument-panel left-panel" aria-label="Compass instrument">
+        <p class="panel-title">Azimuth compass</p>
+        <div class="compass" aria-hidden="true">
+          <span class="north">N</span>
+          <span class="east">E</span>
+          <span class="south">S</span>
+          <span class="west">W</span>
+          <div class="compass-ring"></div>
+          <i id="needle"></i>
+          <b></b>
         </div>
-      </div>
-      <div class="compass" aria-hidden="true">
-        <span>N</span>
-        <i id="needle"></i>
-      </div>
+        <strong id="azimuth">000°</strong>
+        <small id="heading">NORTH</small>
+      </aside>
+
+      <section class="arena" aria-label="Compass Clepsydra game">
+        <canvas id="gameCanvas" width="960" height="540"></canvas>
+        <div id="overlay" class="overlay">
+          <div class="overlay-card">
+            <p id="overlayEyebrow" class="eyebrow">Sea chart 01 · The Meridian</p>
+            <h2 id="overlayTitle">Navigate the clepsydra</h2>
+            <p id="overlayText">Gather golden chronometers. Steer clear of red tidal currents and keep the waterline above zero.</p>
+            <button id="startButton" type="button">Start game</button>
+            <p class="controls-hint">WASD / arrow keys · Touch controls supported</p>
+          </div>
+        </div>
+        <div class="chart-label chart-label-a">45° N</div>
+        <div class="chart-label chart-label-b">MERIDIAN 12° E</div>
+      </section>
+
+      <aside class="instrument-panel right-panel" aria-label="Voyage conditions">
+        <div class="meter-block">
+          <p class="panel-title">Water level</p>
+          <div class="water-meter">
+            <div class="water-fill" id="waterFill"></div>
+            <span id="waterValue">100%</span>
+          </div>
+          <small>Clepsydra reserve</small>
+        </div>
+        <div class="meter-block temperature-block">
+          <p class="panel-title">Sea temperature</p>
+          <div class="thermometer">
+            <i id="temperatureFill"></i>
+          </div>
+          <strong id="temperatureValue">18°C</strong>
+          <small id="temperatureText">CALM WATER</small>
+        </div>
+      </aside>
     </section>
 
     <div class="touch-controls" aria-label="Touch movement controls">
@@ -66,7 +108,7 @@
 
     <footer>
       <p><span class="key">WASD</span> or <span class="key">ARROWS</span> to steer</p>
-      <p class="legend"><span class="dot gold"></span> Sand <span class="dot red"></span> Hazard</p>
+      <p class="legend"><span class="dot gold"></span> Chronometer <span class="dot red"></span> Tidal hazard</p>
     </footer>
   </main>
   <script src="script.js"></script>
