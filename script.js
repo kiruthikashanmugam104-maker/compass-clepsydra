@@ -9,8 +9,13 @@
     time: document.getElementById("timeText"),
     timeFill: document.getElementById("timeFill"),
     level: document.getElementById("level"),
-    waterFill: document.getElementById("waterFill"),
-    waterValue: document.getElementById("waterValue"),
+    waterFillNorth: document.getElementById("waterFillNorth"),
+    waterValueNorth: document.getElementById("waterValueNorth"),
+    waterFillSouth: document.getElementById("waterFillSouth"),
+    waterValueSouth: document.getElementById("waterValueSouth"),
+    waterReserveLabel: document.getElementById("waterReserveLabel"),
+    waterTargetNorth: document.getElementById("waterTargetNorth"),
+    waterTargetSouth: document.getElementById("waterTargetSouth"),
     temperature: document.getElementById("temperatureValue"),
     temperatureFill: document.getElementById("temperatureFill"),
     temperatureText: document.getElementById("temperatureText"),
@@ -116,6 +121,12 @@
     const water = state.level === 2
       ? Math.max(0, Math.min(100, state.laneWater[state.activeVessel]))
       : Math.max(0, Math.min(100, state.water));
+    const northWater = state.level === 2
+      ? Math.max(0, Math.min(100, state.laneWater[0]))
+      : water;
+    const southWater = state.level === 2
+      ? Math.max(0, Math.min(100, state.laneWater[1]))
+      : water;
     const temperature = Math.round(state.temperature);
     const degrees = ((needleControl.angle * 180 / Math.PI) % 360 + 360) % 360;
     const azimuthMatch = angularDistance(degrees, effectiveTargetAzimuth()) <= (state.level === 1 ? 10 : 6);
@@ -133,8 +144,17 @@
     ui.timeFill.style.background = state.time / levelTimeLimit < 0.25
       ? "linear-gradient(90deg, #ef665f, #ffc79d)"
       : "linear-gradient(90deg, #73d6c2, #efbd62)";
-    ui.waterFill.style.height = `${water}%`;
-    ui.waterValue.textContent = `${Math.round(water)}%`;
+    ui.waterFillNorth.style.height = `${northWater}%`;
+    ui.waterValueNorth.textContent = `${Math.round(northWater)}%`;
+    ui.waterFillSouth.style.height = `${southWater}%`;
+    ui.waterValueSouth.textContent = `${Math.round(southWater)}%`;
+    ui.waterReserveLabel.textContent = state.level === 2
+      ? "Independent vessel reserves"
+      : "Clepsydra reserve";
+    ui.waterTargetNorth.textContent = state.level === 2 ? "Target 35%" : "Level 1";
+    ui.waterTargetSouth.textContent = state.level === 2 ? "Target 75%" : "Level 1";
+    document.querySelector(".north-water").classList.toggle("active-vessel", state.level === 2 && state.activeVessel === 0);
+    document.querySelector(".south-water").classList.toggle("active-vessel", state.level === 2 && state.activeVessel === 1);
     ui.temperature.textContent = `${temperature}°C`;
     ui.temperatureFill.style.height = `${Math.min(100, Math.max(0, (temperature - 7) / 22 * 100))}%`;
     ui.temperatureText.textContent = state.temperatureDirection > 0 ? "EXPANDING" : "CONTRACTING";

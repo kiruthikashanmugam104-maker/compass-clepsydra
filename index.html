@@ -94,14 +94,28 @@
       <aside class="instrument-panel right-panel" aria-label="Voyage conditions">
         <div class="meter-block">
           <p class="panel-title">Water level</p>
-          <div class="water-meter">
-            <div class="water-fill" id="waterFill"></div>
-            <span id="waterValue">100%</span>
+          <div class="dual-water-system" aria-label="Dual water vessel reserves">
+            <div class="water-vessel north-water">
+              <strong>North</strong>
+              <div class="water-meter">
+                <div class="water-fill" id="waterFillNorth"></div>
+                <span id="waterValueNorth">55%</span>
+              </div>
+              <small id="waterTargetNorth">Target 35%</small>
+            </div>
+            <div class="water-vessel south-water">
+              <strong>South</strong>
+              <div class="water-meter">
+                <div class="water-fill" id="waterFillSouth"></div>
+                <span id="waterValueSouth">55%</span>
+              </div>
+              <small id="waterTargetSouth">Target 75%</small>
+            </div>
           </div>
-          <small>Clepsydra reserve</small>
+          <small id="waterReserveLabel">Clepsydra reserve</small>
           <div class="target-readout">
             <span>Target water</span>
-            <strong id="targetWater">65%</strong>
+            <strong id="targetWater">35% / 75%</strong>
           </div>
         </div>
         <div class="meter-block temperature-block">
