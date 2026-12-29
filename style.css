@@ -166,7 +166,7 @@ h1 {
 
 .instrument-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   margin-bottom: 10px;
   border: 1px solid #315769;
   background: rgba(11, 45, 64, .88);
@@ -523,6 +523,41 @@ footer {
 
 .touch-controls {
   display: none;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #315769;
+  color: var(--muted);
+  text-align: left;
+}
+
+.target-readout span {
+  display: block;
+  font-size: 8px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.target-readout strong {
+  display: block;
+  margin-top: 3px;
+  color: var(--gold-light);
+  font: 700 13px "Unbounded", sans-serif;
+}
+
+.gate-instrument strong {
+  color: var(--red);
+  font-size: 14px;
+}
+
+.gate-instrument strong.open {
+  color: var(--mint);
+}
+
+.arena canvas {
+  cursor: crosshair;
+}
+
+.target-readout {
   margin-top: 12px;
   text-align: center;
 }

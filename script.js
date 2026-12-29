@@ -16,6 +16,9 @@
     temperatureText: document.getElementById("temperatureText"),
     azimuth: document.getElementById("azimuth"),
     heading: document.getElementById("heading"),
+    targetAzimuth: document.getElementById("targetAzimuth"),
+    targetWater: document.getElementById("targetWater"),
+    gateStatus: document.getElementById("gateStatus"),
     needle: document.getElementById("needle"),
     overlay: document.getElementById("overlay"),
     overlayEyebrow: document.getElementById("overlayEyebrow"),
@@ -37,6 +40,8 @@
   const wake = [];
 
   const ship = { x: WIDTH / 2, y: HEIGHT / 2, angle: 0, vx: 0, vy: 0, radius: 16 };
+  const gate = { x: WIDTH - 48, y: HEIGHT / 2, width: 18, open: false, opening: 0 };
+  const needleControl = { angle: 0, dragging: false };
   const state = {
     mode: "ready",
     score: 0,
@@ -47,6 +52,14 @@
     spawnChronometer: 0,
     spawnTide: 1.5,
     invulnerable: 0,
+    water: 55,
+    temperature: 18,
+    temperatureDirection: 1,
+    dripTimer: 0,
+    targetAzimuth: 225,
+    targetWater: 65,
+    gateMatched: false,
+    gatePause: 0,
     sound: true,
     lastFrame: 0,
     audio: null
@@ -82,26 +95,37 @@
   }
 
   function updateHud() {
-    const water = Math.max(0, state.time / MAX_TIME * 100);
-    const temperature = Math.round(18 + state.elapsed * 0.025);
-    const degrees = degreesFromAngle(ship.angle);
+    const water = Math.max(0, Math.min(100, state.water));
+    const temperature = Math.round(state.temperature);
+    const degrees = ((needleControl.angle * 180 / Math.PI) % 360 + 360) % 360;
+    const azimuthMatch = angularDistance(degrees, state.targetAzimuth) <= 7;
+    const waterMatch = Math.abs(water - state.targetWater) <= 4;
+    const gateReady = azimuthMatch && waterMatch;
 
     ui.score.textContent = formatScore(state.score);
     ui.best.textContent = formatScore(state.best);
     ui.time.textContent = state.time.toFixed(1);
     ui.level.textContent = String(state.level).padStart(2, "0");
-    ui.timeFill.style.width = `${water}%`;
-    ui.timeFill.style.background = water < 25
+    ui.timeFill.style.width = `${Math.max(0, state.time / MAX_TIME * 100)}%`;
+    ui.timeFill.style.background = state.time / MAX_TIME < 0.25
       ? "linear-gradient(90deg, #ef665f, #ffc79d)"
       : "linear-gradient(90deg, #73d6c2, #efbd62)";
     ui.waterFill.style.height = `${water}%`;
     ui.waterValue.textContent = `${Math.round(water)}%`;
     ui.temperature.textContent = `${temperature}°C`;
     ui.temperatureFill.style.height = `${Math.min(100, Math.max(25, (temperature - 10) * 4))}%`;
-    ui.temperatureText.textContent = temperature >= 25 ? "WARM CURRENT" : "CALM WATER";
+    ui.temperatureText.textContent = state.temperatureDirection > 0 ? "EXPANDING" : "CONTRACTING";
     ui.azimuth.textContent = `${String(Math.round(degrees)).padStart(3, "0")}°`;
     ui.heading.textContent = headingName(degrees);
-    ui.needle.style.transform = `rotate(${ship.angle + Math.PI / 2}rad)`;
+    ui.needle.style.transform = `rotate(${needleControl.angle}rad)`;
+    ui.targetAzimuth.textContent = `${String(Math.round(state.targetAzimuth)).padStart(3, "0")}°`;
+    ui.targetWater.textContent = `${Math.round(state.targetWater)}%`;
+    ui.gateStatus.textContent = gateReady ? "READY" : gate.open ? "OPEN" : "LOCKED";
+    ui.gateStatus.classList.toggle("open", gateReady || gate.open);
+  }
+
+  function angularDistance(first, second) {
+    return Math.abs(((first - second + 540) % 360) - 180);
   }
 
   function playTone(frequency = 440, duration = 0.12) {
@@ -133,6 +157,18 @@
     state.spawnChronometer = 0;
     state.spawnTide = 1.2;
     state.invulnerable = 0;
+    state.water = 55;
+    state.temperature = 18;
+    state.temperatureDirection = 1;
+    state.dripTimer = 0;
+    state.targetAzimuth = 225;
+    state.targetWater = 65;
+    state.gateMatched = false;
+    state.gatePause = 0;
+    gate.open = false;
+    gate.opening = 0;
+    needleControl.angle = 0;
+    needleControl.dragging = false;
     ship.x = WIDTH / 2;
     ship.y = HEIGHT / 2;
     ship.angle = 0;
@@ -255,6 +291,7 @@
       if (distance < ship.radius + item.radius) {
         state.score += 25;
         state.time = Math.min(MAX_TIME, state.time + 1.5);
+        state.water = Math.min(100, state.water + 4);
         createBurst(item.x, item.y, "#efbd62", 18);
         chronometers.splice(i, 1);
         playTone(680, 0.14);
@@ -278,6 +315,7 @@
       const distance = Math.hypot(ship.x - tide.x, ship.y - tide.y);
       if (distance < ship.radius + tide.radius - 3 && state.invulnerable <= 0) {
         state.time = Math.max(0, state.time - 7);
+        state.water = Math.max(0, state.water - 8);
         state.invulnerable = 1.1;
         createBurst(tide.x, tide.y, "#ef665f", 22);
         tides.splice(i, 1);
@@ -301,16 +339,54 @@
     }
   }
 
+  function updateInstrumentSystem(dt) {
+    const temperaturePhase = Math.sin(state.elapsed * Math.PI / 7);
+    state.temperatureDirection = Math.cos(state.elapsed * Math.PI / 7) >= 0 ? 1 : -1;
+    state.temperature = 18 + temperaturePhase * 8;
+
+    if (state.dripTimer <= 0) {
+      state.dripTimer = 0.42;
+      state.water = Math.max(8, Math.min(92, state.water + state.temperatureDirection * 2.2));
+    }
+
+    const degrees = ((needleControl.angle * 180 / Math.PI) % 360 + 360) % 360;
+    const azimuthMatch = angularDistance(degrees, state.targetAzimuth) <= 7;
+    const waterMatch = Math.abs(state.water - state.targetWater) <= 4;
+
+    if (!gate.open && !state.gateMatched && azimuthMatch && waterMatch) {
+      state.gateMatched = true;
+      gate.open = true;
+      gate.opening = 1.8;
+      state.score += 250;
+      state.level += 1;
+      state.time = Math.min(MAX_TIME, state.time + 12);
+      createBurst(gate.x, gate.y, "#73d6c2", 28);
+      playTone(880, 0.28);
+    }
+
+    if (gate.open) {
+      gate.opening -= dt;
+      if (gate.opening <= 0) {
+        gate.open = false;
+        state.gateMatched = false;
+        const targets = [45, 90, 135, 180, 225, 270, 315, 360];
+        state.targetAzimuth = targets[(state.level - 1) % targets.length];
+        state.targetWater = [35, 45, 55, 65, 75, 85][(state.level - 1) % 6];
+      }
+    }
+  }
+
   function update(dt) {
     state.elapsed += dt;
     state.time = Math.max(0, state.time - dt);
     state.invulnerable = Math.max(0, state.invulnerable - dt);
-    state.level = Math.floor(state.score / 100) + 1;
     state.spawnChronometer -= dt;
     state.spawnTide -= dt;
+    state.dripTimer -= dt;
 
     updateShip(dt);
     updateEntities(dt);
+    updateInstrumentSystem(dt);
 
     if (state.spawnChronometer <= 0) {
       spawnChronometer();
@@ -449,6 +525,26 @@
     ctx.restore();
   }
 
+  function drawGate(time) {
+    const openOffset = gate.open ? Math.sin(time * 0.006) * 3 + 26 : 0;
+    ctx.save();
+    ctx.translate(gate.x, gate.y);
+    ctx.strokeStyle = gate.open ? "#73d6c2" : "#ef665f";
+    ctx.fillStyle = gate.open ? "rgba(115, 214, 194, 0.16)" : "rgba(239, 102, 95, 0.12)";
+    ctx.lineWidth = 3;
+    ctx.shadowColor = gate.open ? "#73d6c2" : "#ef665f";
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.rect(-gate.width / 2, -58 - openOffset, gate.width, 116 + openOffset * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -52);
+    ctx.lineTo(0, 52);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawEffects() {
     for (const item of wake) {
       ctx.globalAlpha = item.life * 0.35;
@@ -471,6 +567,7 @@
     drawOcean(time);
     chronometers.forEach(drawChronometer);
     tides.forEach(drawTide);
+    drawGate(time);
     drawEffects();
     drawShip();
   }
@@ -489,9 +586,21 @@
 
   window.addEventListener("keydown", event => {
     const key = keyName(event);
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d"].includes(key)) {
+    if (["w", "a", "s", "d"].includes(key)) {
       event.preventDefault();
       keys.add(key);
+      return;
+    }
+
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) {
+      event.preventDefault();
+      if (state.mode === "running") {
+        if (key === "ArrowLeft") needleControl.angle -= Math.PI / 36;
+        if (key === "ArrowRight") needleControl.angle += Math.PI / 36;
+        if (key === "ArrowUp") needleControl.angle -= Math.PI / 12;
+        if (key === "ArrowDown") needleControl.angle += Math.PI / 12;
+        updateHud();
+      }
     }
   });
   window.addEventListener("keyup", event => keys.delete(keyName(event)));
@@ -501,18 +610,47 @@
     const key = button.dataset.key;
     const press = event => {
       event.preventDefault();
-      keys.add(key);
+      if (state.mode === "running") {
+        if (key === "ArrowLeft") needleControl.angle -= Math.PI / 36;
+        if (key === "ArrowRight") needleControl.angle += Math.PI / 36;
+        if (key === "ArrowUp") needleControl.angle -= Math.PI / 12;
+        if (key === "ArrowDown") needleControl.angle += Math.PI / 12;
+        updateHud();
+      }
       button.classList.add("active");
     };
     const release = event => {
       event.preventDefault();
-      keys.delete(key);
       button.classList.remove("active");
     };
     button.addEventListener("pointerdown", press);
     button.addEventListener("pointerup", release);
     button.addEventListener("pointerleave", release);
     button.addEventListener("pointercancel", release);
+  });
+
+  function setNeedleFromPointer(event) {
+    const bounds = canvas.getBoundingClientRect();
+    const pointerX = (event.clientX - bounds.left) * WIDTH / bounds.width;
+    const pointerY = (event.clientY - bounds.top) * HEIGHT / bounds.height;
+    needleControl.angle = Math.atan2(pointerX - WIDTH / 2, -(pointerY - HEIGHT / 2));
+    updateHud();
+  }
+
+  canvas.addEventListener("pointerdown", event => {
+    needleControl.dragging = true;
+    canvas.setPointerCapture(event.pointerId);
+    setNeedleFromPointer(event);
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (needleControl.dragging) setNeedleFromPointer(event);
+  });
+  canvas.addEventListener("pointerup", event => {
+    needleControl.dragging = false;
+    canvas.releasePointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointercancel", () => {
+    needleControl.dragging = false;
   });
 
   ui.start.addEventListener("click", () => {

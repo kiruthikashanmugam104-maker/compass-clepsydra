@@ -40,6 +40,10 @@
         <span class="instrument-label">Current level</span>
         <strong id="level">01</strong>
       </div>
+      <div class="instrument gate-instrument">
+        <span class="instrument-label">Gate condition</span>
+        <strong id="gateStatus">LOCKED</strong>
+      </div>
       <div class="instrument">
         <span class="instrument-label">Best voyage</span>
         <strong id="best">0000</strong>
@@ -60,6 +64,10 @@
         </div>
         <strong id="azimuth">000°</strong>
         <small id="heading">NORTH</small>
+        <div class="target-readout">
+          <span>Target azimuth</span>
+          <strong id="targetAzimuth">225°</strong>
+        </div>
       </aside>
 
       <section class="arena" aria-label="Compass Clepsydra game">
@@ -85,6 +93,10 @@
             <span id="waterValue">100%</span>
           </div>
           <small>Clepsydra reserve</small>
+          <div class="target-readout">
+            <span>Target water</span>
+            <strong id="targetWater">65%</strong>
+          </div>
         </div>
         <div class="meter-block temperature-block">
           <p class="panel-title">Sea temperature</p>
@@ -107,7 +119,7 @@
     </div>
 
     <footer>
-      <p><span class="key">WASD</span> or <span class="key">ARROWS</span> to steer</p>
+      <p><span class="key">WASD</span> to steer · <span class="key">ARROWS</span> or mouse to turn needle</p>
       <p class="legend"><span class="dot gold"></span> Vessel <span class="dot red"></span> Compass north</p>
     </footer>
   </main>
