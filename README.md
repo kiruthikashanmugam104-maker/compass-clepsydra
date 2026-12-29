@@ -40,6 +40,8 @@ Complete both levels by matching the required compass azimuth and water-level ob
 - Persistent best-score storage
 - Level transition with instructions and objectives
 - Persistent Level 2 unlocking after Level 1 completion
+- Pause/resume with the Pause button or Escape key
+- Dual water-vessel reserves in Level 2
 - Victory and game-over screens
 - Keyboard, mouse, and touch-control support
 
@@ -84,6 +86,7 @@ Complete both water targets and align the compass with the shifting azimuth to w
 | Switch vessels in Level 2 | **Q** for north lane, **E** for south lane |
 | Start game | **Start game** button |
 | Restart game | **Restart** button |
+| Pause/resume | **Pause** button or **Escape** |
 | Toggle sound | Sound button |
 
 > On the sea chart, **WASD** and the arrow keys control vessel movement. The left/right arrow keys adjust the compass needle.
@@ -92,6 +95,35 @@ Complete both water targets and align the compass with the shifting azimuth to w
 
 - Use the on-screen movement buttons to steer.
 - Drag on the sea chart to adjust the compass needle.
+- Use the North lane and South lane buttons to switch vessels in Level 2.
+
+## Testing
+
+The game was tested in a normal desktop browser using its file-based page and normal Start, Restart, Pause, and Resume interactions.
+
+Tested areas include:
+
+- Initial page load and Canvas rendering
+- Start game button
+- Restart reset behavior
+- Pause and resume behavior
+- Timer and score updates
+- Compass keyboard and pointer movement
+- Level 1 objective matching
+- Level 1 to Level 2 transition
+- Level 2 vessel switching
+- Independent north/south water reserves
+- Storm hazard collisions and declination shifts
+- Level 2 victory condition
+- Timer-expiration game-over condition
+- Local best-score and unlocked-level persistence
+- JavaScript console error monitoring
+
+Static checks also covered JavaScript syntax, HTML structure, DOM bindings, CSS rule structure, and Git whitespace.
+
+## Browser Compatibility
+
+Compass Clepsydra is intended for current desktop browsers, including Chromium-based browsers, Firefox, and Microsoft Edge. JavaScript, Canvas 2D, CSS animations, Web Audio, and Local Storage support are required.
 
 ## Installation
 
