@@ -71,6 +71,7 @@
     declinationShift: 0,
     gateMatched: false,
     gatePause: 0,
+    transitionTimer: 0,
     sound: true,
     lastFrame: 0,
     audio: null
@@ -114,13 +115,14 @@
       ? Math.abs(water - state.targetWater) <= 6
       : state.laneTargetsCompleted.every(Boolean);
     const gateReady = azimuthMatch && waterMatch;
+    const levelTimeLimit = state.level === 1 ? MAX_TIME : 50;
 
     ui.score.textContent = formatScore(state.score);
     ui.best.textContent = formatScore(state.best);
     ui.time.textContent = state.time.toFixed(1);
     ui.level.textContent = String(state.level).padStart(2, "0");
-    ui.timeFill.style.width = `${Math.max(0, state.time / MAX_TIME * 100)}%`;
-    ui.timeFill.style.background = state.time / MAX_TIME < 0.25
+    ui.timeFill.style.width = `${Math.max(0, state.time / levelTimeLimit * 100)}%`;
+    ui.timeFill.style.background = state.time / levelTimeLimit < 0.25
       ? "linear-gradient(90deg, #ef665f, #ffc79d)"
       : "linear-gradient(90deg, #73d6c2, #efbd62)";
     ui.waterFill.style.height = `${water}%`;
@@ -196,6 +198,7 @@
     state.declinationShift = 0;
     state.gateMatched = false;
     state.gatePause = 0;
+    state.transitionTimer = 0;
     gate.open = false;
     gate.opening = 0;
     needleControl.angle = 180 * Math.PI / 180;
@@ -241,6 +244,8 @@
     state.temperatureDirection = 1;
     state.dripTimer = 0;
     state.gateMatched = false;
+    state.transitionTimer = 2.5;
+    state.mode = "transition";
     gate.open = false;
     gate.opening = 0;
     needleControl.angle = (LEVEL_TWO_AZIMUTH * Math.PI / 180);
@@ -252,6 +257,13 @@
     tides.length = 0;
     particles.length = 0;
     wake.length = 0;
+    ui.overlayEyebrow.textContent = "Sea chart 02 · The Veiled Current";
+    ui.overlayTitle.textContent = "Dual-target challenge";
+    ui.overlayText.textContent = "Use Q/E to switch between the north and south vessels. Bring the north lane to 35%, the south lane to 75%, and align with the shifting azimuth target. Storms reduce water and shift declination.";
+    ui.start.textContent = "Begin level 2";
+    ui.overlay.classList.remove("hidden");
+    ui.levelHint.hidden = true;
+    updateHud();
     ui.levelHint.querySelector("strong").textContent = "Dual-target challenge";
     ui.levelHint.querySelectorAll("span")[0].textContent = "Switch vessels with Q/E. Match both water targets and the shifting azimuth.";
   }
@@ -269,6 +281,14 @@
     ui.overlayText.textContent = `You scored ${formatScore(state.score)} points and reached level ${state.level}.`;
     ui.start.textContent = "Chart another voyage";
     ui.overlay.classList.remove("hidden");
+  }
+
+  function resumeLevelTwo() {
+    state.mode = "running";
+    state.transitionTimer = 0;
+    ui.overlay.classList.add("hidden");
+    ui.levelHint.hidden = false;
+    updateHud();
   }
 
   function spawnChronometer() {
@@ -406,18 +426,21 @@
 
       const distance = Math.hypot(ship.x - tide.x, ship.y - tide.y);
       const secondDistance = Math.hypot(secondShip.x - tide.x, secondShip.y - tide.y);
-      if ((distance < ship.radius + tide.radius - 3 || secondDistance < secondShip.radius + tide.radius - 3) && state.invulnerable <= 0) {
-        state.time = Math.max(0, state.time - 7);
-        if (state.level === 2) {
-          state.laneWater[distance < secondDistance ? 0 : 1] = Math.max(0, state.laneWater[distance < secondDistance ? 0 : 1] - 8);
-          state.declinationShift = (state.declinationShift + 18) % 360;
-        } else {
-          state.water = Math.max(0, state.water - 8);
+      const collided = distance < ship.radius + tide.radius - 3 || secondDistance < secondShip.radius + tide.radius - 3;
+      if (collided) {
+        if (state.invulnerable <= 0) {
+          state.time = Math.max(0, state.time - (state.level === 1 ? 7 : 5));
+          if (state.level === 2) {
+            state.laneWater[distance < secondDistance ? 0 : 1] = Math.max(0, state.laneWater[distance < secondDistance ? 0 : 1] - 8);
+            state.declinationShift = (state.declinationShift + 18) % 360;
+          } else {
+            state.water = Math.max(0, state.water - 8);
+          }
+          state.invulnerable = 1.1;
+          playTone(115, 0.22);
         }
-        state.invulnerable = 1.1;
         createBurst(tide.x, tide.y, "#ef665f", 22);
         tides.splice(i, 1);
-        playTone(115, 0.22);
       }
     }
 
@@ -506,11 +529,11 @@
 
     if (state.spawnChronometer <= 0) {
       spawnChronometer();
-      state.spawnChronometer = Math.max(0.65, 1.35 - state.level * 0.08);
+      state.spawnChronometer = state.level === 1 ? 1.35 : 0.95;
     }
     if (state.spawnTide <= 0 && state.level !== 1) {
       spawnTide();
-      state.spawnTide = Math.max(0.7, 2.2 - state.level * 0.12);
+      state.spawnTide = 1.35;
     }
 
     updateHud();
@@ -825,8 +848,13 @@
   });
 
   ui.start.addEventListener("click", () => {
-    resetGame();
-    playTone(440);
+    if (state.mode === "transition") {
+      resumeLevelTwo();
+      playTone(520);
+    } else {
+      resetGame();
+      playTone(440);
+    }
   });
   ui.restart.addEventListener("click", () => {
     resetGame();
